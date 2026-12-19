@@ -131,9 +131,8 @@
 
   </div><!-- /snap -->
 
-  <div class="grid2">
+  <div class="grid2" style="grid-template-columns:1fr">
     <div class="card"><h2>📈 ยอดรายวัน <small>แท่ง = ชิ้น Power Bank · เส้น = %ATT (เป้า 10%)</small></h2><canvas id="cDaily"></canvas></div>
-    <div class="card"><h2>💰 ยอดเงินสะสม vs เป้า ฿6M</h2><canvas id="cCum"></canvas></div>
   </div>
 
   <div class="card motive" style="margin-bottom:14px">
@@ -378,6 +377,7 @@ function renderCharts() {
   let last = 0; const cum = days.map(dd => { if (cumMap[dd] !== undefined) last = cumMap[dd]; return dd <= (D.dataThrough ? Number(D.dataThrough.slice(8, 10)) : 0) ? last : null; });
   const isCompany = !ST.rm && !ST.am;
   if (chC) chC.destroy();
+  if (typeof cCum === 'undefined' || !document.getElementById('cCum')) return;
   chC = new Chart(cCum, { type: 'line', data: { labels: days, datasets: [
     { label: 'ยอดสะสม', data: cum, borderColor: '#0b5cad', backgroundColor: 'rgba(14,165,233,.15)', fill: true, tension: .25, pointRadius: 2 },
     ...(isCompany ? [{ label: 'เส้นทางเป้า ฿' + (D.config.targetAmount / 1e6) + 'M', data: days.map(d => D.config.targetAmount / D.daysInMonth * d), borderColor: '#ef4444', borderDash: [6, 4], pointRadius: 0 }] : [])] },
