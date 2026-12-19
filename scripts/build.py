@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""
+Power Bank Challenge Studio7 — build data.json จากไฟล์ยอดขายรายวันทั้งบริษัท
+
+วิธีใช้:
+  1) วางไฟล์ Excel ยอดขาย (.xlsx) ไว้ในโฟลเดอร์ data/sales/  (วางหลายไฟล์ได้ ระบบรวมให้ และตัดแถวซ้ำด้วย Doc No + Serial + Product)
+  2) รัน:  python3 scripts/build.py
+  3) ได้ไฟล์ data.json สำหรับหน้าเว็บ index.html
+
+หลักการนับ (ตรงกับ Sealions Dashboard):
+  - ฐาน iPhone      = Category (Name) = "iPhone" และราคาขายตามบิลต่อแถว >= 5,000 บาท (ไม่รวมเคส/ฟิล์ม/สาย/หัวชาร์จ)
+  - Power Bank      = Category (Name) หรือ Sub Category มีคำว่า "power bank"/"powerbank"
+                      หรือชื่อสินค้ามีคำว่า "powerbank"/"แบตสำรอง"
+  - ยอดเงิน Power Bank = ราคาขายตามบิล
+  - %ATT Power Bank = ชิ้น Power Bank ÷ เครื่อง iPhone × 100  (เป้า 10%)
+"""
+import csv, glob, json, os, re, sys, datetime
+from collections import defaultdict
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SALES_DIR = os.path.join(ROOT, 'data', 'sales')
+ZONING = os.path.join(ROOT, 'data', 'zoning.csv')
+OUT = os.path.join(ROOT, 'data.json')
+CONFIG = os.path.join(ROOT, 'config.json')
+
+CFG = {"title": "Power Bank Challenge", "month": "2026-12", "targetAtt": 10, "targetAmount": 6000000, "minIphonePrice": 5000, "incentiveAm": 1500}
+if os.path.exists(CONFIG):
+    CFG.update(json.load(open(CONFIG, encoding='utf-8')))
+
+
+def norm(s):
+    return re.sub(r'\s+', ' ', str(s if s is not None else '')).strip()
+
+
+def low(s):
+    return norm(s).lower()
+
+
+def num(v):
+    if v is None or v == '':
+        return 0.0
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        return float(str(v).replace(',', '').strip())
+    except ValueError:
+        return 0.0
+
+
+def parse_date(v):
+    """รองรับ datetime / 'ส. 05/12/2569 16:16:37' / '05/12/2026' / '2026-12-05'"""
+    if isinstance(v, datetime.datetime):
+        return v.date()
+    if isinstance(v, datetime.date):
+        return v
+    s = norm(v)
+    m = re.search(r'(\d{1,2})/(\d{1,2})/(\d{4})', s)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if y > 2400:
+            y -= 543
+        try:
+            return datetime.date(y, mo, d)
+        except ValueError:
+            return None
+    m = re.search(r'(\d{4})-(\d{1,2})-(\d{1,2})', s)
+    if m:
+        y = int(m.group(1));
+        y = y - 543 if y > 2400 else y
+        return datetime.date(y, int(m.group(2)), int(m.group(3)))
+    return None
+
+
+def branch_id(v):
+    s = re.sub(r'[^\d]', '', str(v if v is not None else ''))
+    return s.lstrip('0') or s
+
+
+def load_zoning():
+    z = {}
+    with open(ZONING, encoding='utf-8-sig') as f:
+        for r in csv.DictReader(f):
+            bid = branch_id(r.get('ID'))
+            if not bid:
+                continue
+            name = norm(r.get('Name'))
+            short = re.sub(r'^ID\d+\s*:\s*', '', name)
+            short = re.sub(r'^Studio\s?7\s*-?\s*', '', short).strip(' -')
+            z[bid] = {"id": bid, "name": short or name, "rm": norm(r.get('RM')) or '-', "am": norm(r.get('AM')) or '-', "ch": norm(r.get('Channel'))}
+    return z
+
+
+HEAD_ALIASES = {
+    'code': ['Product (Code)', 'Product Code', 'Product'],
+    'name': ['Product (Name)', 'Name', 'ชื่อสินค้า'],
+    'qty': ['Number', 'Qty', 'จำนวน'],
+    'amt': ['ราคาขายตามบิล', 'Total', 'Amount', 'ยอดขาย'],
+    'cat': ['Category (Name)', 'Category'],
+    'sub': ['Sub Category', 'Sup Category'],
+    'brand': ['Brand'],
+    'model': ['Model'],
+    'bid': ['Branch (ID)', 'Branch'],
+    'bname': ['Branch (Name)', 'Branch Name'],
+    'docno': ['Doc No', 'Doc Ref'],
+    'serial': ['Serial'],
+    'date': ['Doc Date', 'Date', 'วันที่'],
+}
+
+
+def header_map(h):
+    k = [low(x).replace(' ', '') for x in h]
+    out = {}
+    for key, names in HEAD_ALIASES.items():
+        for n in names:
+            nn = low(n).replace(' ', '')
+            if nn in k:
+                out[key] = k.index(nn)
+                break
+    return out
+
+
+def rows_from_file(path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == '.csv':
+        with open(path, encoding='utf-8-sig') as f:
+            yield from csv.reader(f)
+        return
+    import openpyxl
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    for ws in wb.worksheets:
+        yield from ws.iter_rows(values_only=True)
+        break
+
+
+def is_powerbank(cat, sub, name):
+    return ('power bank' in cat or 'powerbank' in cat or 'power bank' in sub or 'powerbank' in sub
+            or 'powerbank' in name or 'แบตสำรอง' in name)
+
+
+def is_iphone_device(cat, sub, name, amt, minp):
+    if cat != 'iphone' or amt < minp:
+        return False
+    bad = ('case', 'film', 'cable', 'adapter', 'power')
+    return not any(b in cat or b in sub for b in bad)
+
+
+def main():
+    zoning = load_zoning()
+    files = sorted(glob.glob(os.path.join(SALES_DIR, '*.xlsx')) + glob.glob(os.path.join(SALES_DIR, '*.csv')))
+    files = [f for f in files if not os.path.basename(f).startswith('~$')]
+    if not files:
+        print('ไม่พบไฟล์ยอดขายใน data/sales/'); sys.exit(1)
+    y, m = map(int, CFG['month'].split('-'))
+    minp = float(CFG.get('minIphonePrice', 5000))
+
+    seen = set()
+    day = defaultdict(lambda: {"ip": 0, "pb": 0, "amt": 0.0})   # key (bid, yyyy-mm-dd)
+    models = defaultdict(lambda: {"q": 0, "amt": 0.0, "brand": ""})
+    unknown = {}
+    maxd = None
+    nrows = 0
+    for path in files:
+        it = rows_from_file(path)
+        hm = None
+        for r in it:
+            if hm is None:
+                hm = header_map(r)
+                if 'bid' not in hm or 'qty' not in hm or 'date' not in hm:
+                    print('ข้ามไฟล์ (หัวตารางไม่ครบ):', os.path.basename(path), hm); break
+                continue
+            g = lambda k: r[hm[k]] if k in hm and hm[k] < len(r) else None
+            d = parse_date(g('date'))
+            if not d or d.year != y or d.month != m:
+                continue
+            key = (str(g('docno')), str(g('serial')), str(g('code')), str(g('qty')), str(g('amt')), str(g('bid')))
+            if key in seen:
+                continue
+            seen.add(key)
+            nrows += 1
+            bid = branch_id(g('bid'))
+            cat, sub, name = low(g('cat')), low(g('sub')), low(g('name'))
+            qty, amt = num(g('qty')), num(g('amt'))
+            if bid not in zoning:
+                unknown[bid] = norm(g('bname'))
+            ds = d.isoformat()
+            if is_iphone_device(cat, sub, name, amt, minp):
+                day[(bid, ds)]["ip"] += qty
+            if is_powerbank(cat, sub, name):
+                day[(bid, ds)]["pb"] += qty
+                day[(bid, ds)]["amt"] += amt
+                mk = norm(g('model')) or norm(g('name'))
+                models[mk]["q"] += qty
+                models[mk]["amt"] += amt
+                models[mk]["brand"] = norm(g('brand'))
+            if maxd is None or d > maxd:
+                maxd = d
+
+    branches = dict(zoning)
+    for bid, bname in unknown.items():
+        short = re.sub(r'^ID\d+\s*:\s*', '', bname)
+        branches[bid] = {"id": bid, "name": short or bid, "rm": 'ไม่ระบุทีม', "am": 'ไม่ระบุทีม', "ch": ''}
+
+    rows = [[bid, ds, int(v["ip"]), int(v["pb"]), round(v["amt"], 2)] for (bid, ds), v in sorted(day.items()) if v["ip"] or v["pb"] or v["amt"]]
+    top = sorted(({"model": k, "brand": v["brand"], "q": int(v["q"]), "amt": round(v["amt"], 2)} for k, v in models.items()), key=lambda x: (-x["amt"], -x["q"]))[:30]
+    out = {
+        "config": CFG,
+        "updatedAt": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))).strftime('%Y-%m-%d %H:%M'),
+        "dataThrough": maxd.isoformat() if maxd else None,
+        "sourceFiles": [os.path.basename(f) for f in files],
+        "rowCount": nrows,
+        "branches": list(branches.values()),
+        "daily": rows,                      # [branchId, date, iPhoneUnits, powerBankUnits, powerBankAmount]
+        "topModels": top,
+    }
+    with open(OUT, 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+    tip = sum(x[2] for x in rows); tpb = sum(x[3] for x in rows); tamt = sum(x[4] for x in rows)
+    print(f'OK  rows={nrows}  iPhone={tip}  PowerBank={tpb}  amount={tamt:,.0f}  ATT={(tpb / tip * 100 if tip else 0):.1f}%  dataThrough={out["dataThrough"]}')
+    if unknown:
+        print('สาขาที่ไม่อยู่ใน zoning.csv:', ', '.join(sorted(unknown)))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power Bank Challenge · Studio7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f3f7fb; --card:#fff; --ink:#0f172a; --mut:#64748b; --line:#e2e8f0;
+    --brand:#0b5cad; --brand2:#0ea5e9; --ok:#15803d; --okbg:#dcfce7; --warn:#b45309; --warnbg:#fef3c7; --bad:#b91c1c; --badbg:#fee2e2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Kanit',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  .wrap{max-width:1280px;margin:0 auto;padding:18px 16px 40px}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .ttl{display:flex;align-items:center;gap:12px}
+  .logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;font-size:24px;box-shadow:0 6px 16px rgba(11,92,173,.25)}
+  h1{margin:0;font-size:22px;font-weight:800;letter-spacing:.2px}
+  .sub{color:var(--mut);font-size:12.5px;margin-top:2px}
+  .seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+  .seg button{border:0;background:none;font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;cursor:pointer;color:var(--mut);font-weight:600}
+  .seg button.on{background:var(--brand);color:#fff}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
+  .k{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;position:relative;overflow:hidden}
+  .k .l{font-size:12px;color:var(--mut);font-weight:600}
+  .k .v{font-size:28px;font-weight:800;line-height:1.15;margin-top:4px}
+  .k .s{font-size:12px;color:var(--mut);margin-top:4px}
+  .k.hero{background:linear-gradient(135deg,#0b5cad,#0ea5e9);color:#fff;border:0}
+  .k.hero .l,.k.hero .s{color:#e0f2fe}
+  .bar{height:10px;border-radius:99px;background:rgba(15,23,42,.08);margin-top:10px;position:relative;overflow:visible}
+  .k.hero .bar{background:rgba(255,255,255,.25)}
+  .bar i{display:block;height:100%;border-radius:99px;background:var(--brand)}
+  .k.hero .bar i{background:#fff}
+  .bar .tick{position:absolute;top:-4px;width:2px;height:18px;background:#0f172a}
+  .k.hero .bar .tick{background:#fde047}
+  .grid2{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:14px}
+  @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .card h2 small{font-weight:400;color:var(--mut);font-size:12px}
+  .ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  select,input[type=search]{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:160px}
+  .tw{overflow:auto;border:1px solid var(--line);border-radius:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 10px;border-bottom:1px solid #eef2f7;white-space:nowrap}
+  th{background:#f1f5f9;color:#334155;font-weight:600;text-align:left;position:sticky;top:0;cursor:pointer;user-select:none}
+  th.r,td.r{text-align:right} th.c,td.c{text-align:center}
+  tbody tr:hover{background:#f8fafc}
+  tr.clk{cursor:pointer}
+  .rank{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:#e2e8f0;font-weight:700;font-size:12px}
+  .rank.g1{background:#fde68a}.rank.g2{background:#e5e7eb}.rank.g3{background:#fed7aa}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
+  .p-ok{background:var(--okbg);color:var(--ok)} .p-warn{background:var(--warnbg);color:var(--warn)} .p-bad{background:var(--badbg);color:var(--bad)}
+  .mini{width:110px;height:8px;border-radius:99px;background:#eef2f7;display:inline-block;vertical-align:middle;margin-right:8px;position:relative}
+  .mini i{display:block;height:100%;border-radius:99px}
+  .mini .t{position:absolute;top:-3px;width:2px;height:14px;background:#0f172a}
+  .mut{color:var(--mut)} .b{font-weight:700}
+  .crumb{font-size:12.5px;color:var(--mut)} .crumb a{color:var(--brand);cursor:pointer;text-decoration:underline}
+  .tops li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed #e2e8f0;font-size:13px}
+  .tops ol{margin:0;padding-left:18px}
+  .note{font-size:12px;color:var(--mut);margin-top:10px;line-height:1.6}
+  .empty{padding:40px;text-align:center;color:var(--mut)}
+  canvas{max-height:300px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="ttl">
+      <div class="logo">🔋</div>
+      <div>
+        <h1 id="ttl">Power Bank Challenge</h1>
+        <div class="sub" id="sub">กำลังโหลดข้อมูล…</div>
+      </div>
+    </div>
+    <div class="seg" id="rangeSeg">
+      <button data-r="mtd" class="on">ทั้งเดือน (MTD)</button>
+      <button data-r="7d">7 วันล่าสุด</button>
+      <button data-r="last">วันล่าสุด</button>
+    </div>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid2">
+    <div class="card"><h2>📈 ยอดรายวัน <small>แท่ง = ชิ้น Power Bank · เส้น = %ATT (เป้า 10%)</small></h2><canvas id="cDaily"></canvas></div>
+    <div class="card"><h2>💰 ยอดเงินสะสม vs เป้า ฿6M</h2><canvas id="cCum"></canvas></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>🏆 Ranking %ATT Power Bank <small id="lvlNote"></small></h2>
+    <div class="ctrl">
+      <div class="seg" id="lvlSeg">
+        <button data-l="rm" class="on">RM</button>
+        <button data-l="am">AM</button>
+        <button data-l="br">สาขา</button>
+      </div>
+      <select id="fRm"><option value="">ทุก RM</option></select>
+      <select id="fAm"><option value="">ทุก AM</option></select>
+      <input type="search" id="fQ" placeholder="ค้นหาสาขา / รหัส">
+    </div>
+    <div class="crumb" id="crumb" style="margin-bottom:8px"></div>
+    <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+    <div class="note">%ATT Power Bank = ชิ้น Power Bank ÷ เครื่อง iPhone × 100 · เครื่อง iPhone นับแถวที่ราคา ≥ 5,000 บาท · “ขาดอีก” = ชิ้นที่ต้องขายเพิ่มให้ถึง 10% จากยอด iPhone ที่ขายไปแล้ว · กดหัวคอลัมน์เพื่อเรียง · กดแถว RM/AM เพื่อเจาะลงไป</div>
+  </div>
+
+  <div class="card">
+    <h2>🔝 รุ่น Power Bank ขายดี <small>(ทั้งเดือน)</small></h2>
+    <div id="tops" class="tops"></div>
+  </div>
+</div>
+
+<script>
+const fmt = n => (n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const fmtM = n => '฿' + ((n || 0) / 1e6).toFixed(2) + 'M';
+const pct = (a, b) => b > 0 ? a / b * 100 : 0;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TH_DATE = d => { const x = new Date(d + 'T00:00:00'); return x.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }); };
+
+let D = null, ST = { range: 'mtd', lvl: 'rm', rm: '', am: '', q: '', sort: { k: 'att', dir: -1 } };
+let chD = null, chC = null;
+
+fetch('data.json?v=' + Date.now()).then(r => r.json()).then(j => { D = j; init(); }).catch(e => {
+  document.getElementById('sub').textContent = 'ยังไม่มีข้อมูล (data.json) — วางไฟล์ยอดขายใน data/sales/ แล้วรัน build';
+});
+
+function init() {
+  const c = D.config, [y, m] = c.month.split('-').map(Number);
+  D.daysInMonth = new Date(y, m, 0).getDate();
+  D.br = {}; D.branches.forEach(b => D.br[b.id] = b);
+  D.dates = [...new Set(D.daily.map(r => r[1]))].sort();
+  const mn = new Date(y, m - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+  document.getElementById('ttl').textContent = (c.title || 'Power Bank Challenge') + ' · ' + mn;
+  document.getElementById('sub').textContent = `ข้อมูลถึง ${D.dataThrough ? TH_DATE(D.dataThrough) : '—'} · อัปเดต ${D.updatedAt} · เป้า %ATT ${c.targetAtt}% · เป้ายอดเงินทั้งบริษัท ${fmtM(c.targetAmount)}`;
+  const rms = [...new Set(D.branches.map(b => b.rm))].sort((a, b) => a.localeCompare(b, 'th'));
+  fRm.innerHTML = '<option value="">ทุก RM</option>' + rms.map(r => `<option>${esc(r)}</option>`).join('');
+  fillAm();
+  rangeSeg.onclick = e => { const b = e.target.closest('button'); if (!b) return; ST.range = b.dataset.r; [...rangeSeg.children].forEach(x => x.classList.toggle('on', x === b)); render(); };
+  lvlSeg.onclick = e => { const b = e.target.closest('button'); if (!b) return; setLvl(b.dataset.l); };
+  fRm.onchange = () => { ST.rm = fRm.value; ST.am = ''; fillAm(); render(); };
+  fAm.onchange = () => { ST.am = fAm.value; render(); };
+  fQ.oninput = () => { ST.q = fQ.value.trim().toLowerCase(); if (ST.q && ST.lvl !== 'br') setLvl('br'); else render(); };
+  render(); renderTops();
+}
+function setLvl(l) { ST.lvl = l; [...lvlSeg.children].forEach(x => x.classList.toggle('on', x.dataset.l === l)); render(); }
+function fillAm() {
+  const ams = [...new Set(D.branches.filter(b => !ST.rm || b.rm === ST.rm).map(b => b.am))].sort((a, b) => a.localeCompare(b, 'th'));
+  fAm.innerHTML = '<option value="">ทุก AM</option>' + ams.map(a => `<option ${a === ST.am ? 'selected' : ''}>${esc(a)}</option>`).join('');
+}
+function rangeDates() {
+  const ds = D.dates; if (!ds.length) return new Set();
+  if (ST.range === 'last') return new Set([ds[ds.length - 1]]);
+  if (ST.range === '7d') return new Set(ds.slice(-7));
+  return new Set(ds);
+}
+function agg(rows) {
+  const o = { ip: 0, pb: 0, amt: 0 };
+  rows.forEach(r => { o.ip += r[2]; o.pb += r[3]; o.amt += r[4]; });
+  return o;
+}
+function inScope(b) { return (!ST.rm || b.rm === ST.rm) && (!ST.am || b.am === ST.am); }
+
+function render() {
+  const ds = rangeDates();
+  const rowsAll = D.daily.filter(r => ds.has(r[1]));
+  const scoped = rowsAll.filter(r => { const b = D.br[r[0]]; return b && inScope(b); });
+  renderKpis(scoped);
+  renderTable(scoped);
+  renderCharts();
+}
+
+function cls(a) { return a >= D.config.targetAtt ? 'ok' : (a >= D.config.targetAtt * 0.7 ? 'warn' : 'bad'); }
+function col(a) { return { ok: '#16a34a', warn: '#f59e0b', bad: '#ef4444' }[cls(a)]; }
+
+function renderKpis(rows) {
+  const c = D.config, t = agg(rows), att = pct(t.pb, t.ip);
+  const need = Math.max(0, Math.ceil(t.ip * c.targetAtt / 100) - t.pb);
+  // ยอดเงินทั้งเดือน (บริษัท) — ไม่ขึ้นกับช่วงเวลาที่เลือก
+  const mtd = agg(D.daily.filter(r => { const b = D.br[r[0]]; return b && inScope(b); }));
+  const lastDay = D.dataThrough ? Number(D.dataThrough.slice(8, 10)) : 0;
+  const isCompany = !ST.rm && !ST.am;
+  const tgtAmt = c.targetAmount;
+  const amtPct = pct(mtd.amt, tgtAmt);
+  const forecast = lastDay ? mtd.amt / lastDay * D.daysInMonth : 0;
+  const left = Math.max(0, D.daysInMonth - lastDay);
+  const perDay = left ? Math.max(0, tgtAmt - mtd.amt) / left : 0;
+  const scopeTxt = ST.am ? 'AM ' + ST.am : (ST.rm ? 'RM ' + ST.rm : 'ทั้งบริษัท');
+  const rangeTxt = { mtd: 'ทั้งเดือน', '7d': '7 วันล่าสุด', last: 'วันล่าสุด' }[ST.range];
+  kpis.innerHTML = `
+    <div class="k hero"><div class="l">%ATT Power Bank · ${esc(scopeTxt)} · ${rangeTxt}</div>
+      <div class="v">${att.toFixed(1)}%</div>
+      <div class="bar"><i style="width:${Math.min(100, att / 15 * 100)}%"></i><span class="tick" style="left:${c.targetAtt / 15 * 100}%"></span></div>
+      <div class="s">เป้า ${c.targetAtt}% · ${att >= c.targetAtt ? '✅ ถึงเป้าแล้ว' : 'ยังขาดอีก ' + fmt(need) + ' ชิ้น'}</div></div>
+    <div class="k"><div class="l">ชิ้น Power Bank / เครื่อง iPhone</div><div class="v">${fmt(t.pb)} <span class="mut" style="font-size:16px">/ ${fmt(t.ip)}</span></div>
+      <div class="s">${rangeTxt} · ${esc(scopeTxt)}</div></div>
+    <div class="k"><div class="l">ยอดเงิน Power Bank ${isCompany ? 'ทั้งบริษัท' : esc(scopeTxt)} (ทั้งเดือน)</div><div class="v">${fmtM(mtd.amt)}</div>
+      ${isCompany ? `<div class="bar"><i style="width:${Math.min(100, amtPct)}%;background:${amtPct >= lastDay / D.daysInMonth * 100 ? '#16a34a' : '#f59e0b'}"></i><span class="tick" style="left:${Math.min(100, lastDay / D.daysInMonth * 100)}%"></span></div>
+      <div class="s">${amtPct.toFixed(1)}% ของเป้า ${fmtM(tgtAmt)} · ขีดดำ = ควรถึงตามจำนวนวัน</div>` : `<div class="s">สัดส่วน ${pct(mtd.amt, agg(D.daily).amt).toFixed(1)}% ของยอดบริษัท</div>`}</div>
+    ${(() => { const mt = amMtd_(); const ams = [...new Set(D.branches.filter(inScope).map(b => b.am))].filter(a => a !== 'ไม่ระบุทีม'); const ok = ams.filter(a => (mt[a] || { att: 0 }).att >= c.targetAtt);
+      return `<div class="k"><div class="l">🎁 Incentive AM ฿${fmt(c.incentiveAm)} (%ATT ทั้งเดือน ≥ ${c.targetAtt}%)</div><div class="v">${ok.length} <span class="mut" style="font-size:16px">/ ${ams.length} คน</span></div>
+      <div class="s">${ok.length ? 'ถึงเป้า: ' + ok.map(esc).join(', ') : 'ยังไม่มี AM ถึงเป้า'} · รวม ฿${fmt(ok.length * c.incentiveAm)}</div></div>`; })()}
+    <div class="k"><div class="l">${isCompany ? 'คาดการณ์จบเดือน' : 'ยอดเงินเฉลี่ยต่อวัน'}</div>
+      <div class="v">${isCompany ? fmtM(forecast) : '฿' + fmt(lastDay ? mtd.amt / lastDay : 0)}</div>
+      <div class="s">${isCompany ? (forecast >= tgtAmt ? '✅ ถึงเป้าถ้ารักษาระดับนี้' : `ต้องทำวันละ ฿${fmt(perDay)} อีก ${left} วัน`) : 'ข้อมูล ' + lastDay + ' วัน'}</div></div>`;
+}
+
+function groupRows(rows) {
+  const key = ST.lvl === 'rm' ? b => b.rm : (ST.lvl === 'am' ? b => b.am : b => b.id);
+  const g = {};
+  rows.forEach(r => {
+    const b = D.br[r[0]]; if (!b) return;
+    const k = key(b);
+    if (!g[k]) g[k] = { k, ip: 0, pb: 0, amt: 0, n: new Set(), rm: b.rm, am: b.am, b };
+    g[k].ip += r[2]; g[k].pb += r[3]; g[k].amt += r[4]; g[k].n.add(b.id);
+  });
+  // ให้สาขา/ทีมที่ยังไม่มียอดก็ขึ้นด้วย
+  D.branches.filter(inScope).forEach(b => { const k = key(b); if (!g[k]) g[k] = { k, ip: 0, pb: 0, amt: 0, n: new Set([b.id]), rm: b.rm, am: b.am, b }; else g[k].n.add(b.id); });
+  return Object.values(g).map(o => Object.assign(o, { att: pct(o.pb, o.ip), need: Math.max(0, Math.ceil(o.ip * D.config.targetAtt / 100) - o.pb), cnt: o.n.size }));
+}
+
+function renderTable(rows) {
+  let list = groupRows(rows);
+  if (ST.lvl === 'am') { const mt = amMtd_(); list.forEach(o => { const m = mt[o.k] || { att: 0, need: 0 }; o.incAtt = m.att; o.incNeed = m.need; }); }
+  if (ST.lvl === 'br' && ST.q) list = list.filter(o => (o.b.id + ' ' + o.b.name).toLowerCase().includes(ST.q));
+  const totAmt = list.reduce((s, o) => s + o.amt, 0);
+  const s = ST.sort;
+  list.sort((a, b) => ((a[s.k] > b[s.k]) - (a[s.k] < b[s.k])) * s.dir || b.ip - a.ip);
+  const L = ST.lvl;
+  const cols = [['#', null, 'c'], [L === 'rm' ? 'RM' : (L === 'am' ? 'AM' : 'สาขา'), 'k', ''],
+    ...(L === 'br' ? [['AM / RM', 'am', '']] : (L === 'am' ? [['RM', 'rm', '']] : [])),
+    ...(L !== 'br' ? [['สาขา', 'cnt', 'r']] : []),
+    ['เครื่อง iPhone', 'ip', 'r'], ['ชิ้น Power Bank', 'pb', 'r'], ['%ATT', 'att', ''], ['ขาดอีก (ชิ้น)', 'need', 'r'], ['ยอดเงิน PB', 'amt', 'r'], ['สัดส่วนเงิน', 'amt', 'r'],
+    ...(L === 'am' ? [['Incentive AM (ทั้งเดือน)', 'incAtt', 'c']] : [])];
+  th.innerHTML = '<tr>' + cols.map(([t, k, a]) => `<th class="${a}" ${k ? `data-k="${k}"` : ''}>${t}${k && s.k === k ? (s.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`).join('') + '</tr>';
+  th.onclick = e => { const h = e.target.closest('th'); if (!h || !h.dataset.k) return; const k = h.dataset.k; ST.sort = { k, dir: ST.sort.k === k ? -ST.sort.dir : (k === 'k' || k === 'am' || k === 'rm' ? 1 : -1) }; render(); };
+  const T = D.config.targetAtt;
+  tb.innerHTML = list.length ? list.map((o, i) => {
+    const name = L === 'br' ? `<b>${esc(o.b.name)}</b> <span class="mut">${esc(o.b.id)}</span>` : `<b>${esc(o.k)}</b>`;
+    const c = cls(o.att);
+    return `<tr class="${L !== 'br' ? 'clk' : ''}" data-k="${esc(o.k)}">
+      <td class="c"><span class="rank ${i < 3 && s.k === 'att' && s.dir < 0 ? 'g' + (i + 1) : ''}">${i + 1}</span></td>
+      <td>${name}</td>
+      ${L === 'br' ? `<td class="mut">${esc(o.am)} · ${esc(o.rm)}</td>` : (L === 'am' ? `<td class="mut">${esc(o.rm)}</td>` : '')}
+      ${L !== 'br' ? `<td class="r">${o.cnt}</td>` : ''}
+      <td class="r">${fmt(o.ip)}</td><td class="r b">${fmt(o.pb)}</td>
+      <td><span class="mini"><i style="width:${Math.min(100, o.att / 20 * 100)}%;background:${col(o.att)}"></i><span class="t" style="left:${T / 20 * 100}%"></span></span><span class="pill p-${c}">${o.ip ? o.att.toFixed(1) + '%' : '—'}</span></td>
+      <td class="r ${o.need ? 'b' : 'mut'}">${o.need ? fmt(o.need) : '✓'}</td>
+      <td class="r">${fmt(o.amt)}</td><td class="r mut">${pct(o.amt, totAmt).toFixed(1)}%</td>
+      ${L === 'am' ? `<td class="c">${o.k === 'ไม่ระบุทีม' ? '<span class="mut">—</span>' : o.incAtt >= T ? `<span class="pill p-ok">✅ ฿${fmt(D.config.incentiveAm)}</span>` : `<span class="pill p-bad">ขาดอีก ${fmt(o.incNeed)} ชิ้น</span>`}</td>` : ''}</tr>`;
+  }).join('') : `<tr><td colspan="10" class="empty">ไม่มีข้อมูล</td></tr>`;
+  tb.onclick = e => {
+    const tr = e.target.closest('tr.clk'); if (!tr) return;
+    if (L === 'rm') { ST.rm = tr.dataset.k; fRm.value = ST.rm; ST.am = ''; fillAm(); setLvl('am'); }
+    else if (L === 'am') { ST.am = tr.dataset.k; const b = D.branches.find(x => x.am === ST.am); if (b) { ST.rm = b.rm; fRm.value = b.rm; fillAm(); } fAm.value = ST.am; setLvl('br'); }
+  };
+  const parts = ['<a data-c="all">ทั้งบริษัท</a>'];
+  if (ST.rm) parts.push(`<a data-c="rm">RM ${esc(ST.rm)}</a>`);
+  if (ST.am) parts.push(`<b>AM ${esc(ST.am)}</b>`);
+  crumb.innerHTML = parts.join(' › ');
+  crumb.onclick = e => { const a = e.target.closest('a'); if (!a) return; if (a.dataset.c === 'all') { ST.rm = ''; ST.am = ''; fRm.value = ''; fillAm(); setLvl('rm'); } else { ST.am = ''; fillAm(); setLvl('am'); } };
+  lvlNote.textContent = '· ' + { mtd: 'ทั้งเดือน', '7d': '7 วันล่าสุด', last: 'วันล่าสุด ' + (D.dataThrough ? TH_DATE(D.dataThrough) : '') }[ST.range];
+}
+
+// Incentive AM: วัดจาก %ATT ทั้งเดือน (MTD) ไม่ขึ้นกับปุ่มช่วงเวลา
+function amMtd_() {
+  const g = {};
+  D.daily.forEach(r => { const b = D.br[r[0]]; if (!b) return; const o = g[b.am] || (g[b.am] = { ip: 0, pb: 0 }); o.ip += r[2]; o.pb += r[3]; });
+  Object.values(g).forEach(o => { o.att = pct(o.pb, o.ip); o.need = Math.max(0, Math.ceil(o.ip * D.config.targetAtt / 100) - o.pb); });
+  return g;
+}
+function renderCharts() {
+  const scoped = D.daily.filter(r => { const b = D.br[r[0]]; return b && inScope(b); });
+  const byD = {}; D.dates.forEach(d => byD[d] = { ip: 0, pb: 0, amt: 0 });
+  scoped.forEach(r => { const o = byD[r[1]]; o.ip += r[2]; o.pb += r[3]; o.amt += r[4]; });
+  const labels = D.dates.map(d => Number(d.slice(8, 10)));
+  const pbs = D.dates.map(d => byD[d].pb), atts = D.dates.map(d => +pct(byD[d].pb, byD[d].ip).toFixed(1));
+  const T = D.config.targetAtt;
+  if (chD) chD.destroy();
+  chD = new Chart(cDaily, { data: { labels, datasets: [
+    { type: 'bar', label: 'ชิ้น Power Bank', data: pbs, backgroundColor: '#93c5fd', borderRadius: 6, yAxisID: 'y' },
+    { type: 'line', label: '%ATT', data: atts, borderColor: '#0b5cad', backgroundColor: '#0b5cad', tension: .3, yAxisID: 'y1', pointRadius: 3 },
+    { type: 'line', label: 'เป้า ' + T + '%', data: labels.map(() => T), borderColor: '#ef4444', borderDash: [6, 4], pointRadius: 0, yAxisID: 'y1' }] },
+    options: { responsive: true, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { font: { family: 'Kanit' } } } },
+      scales: { x: { title: { display: true, text: 'วันที่' } }, y: { beginAtZero: true, title: { display: true, text: 'ชิ้น' } }, y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { callback: v => v + '%' } } } } });
+  // สะสม
+  const all = {}; D.dates.forEach(d => all[d] = 0);
+  scoped.forEach(r => all[r[1]] += r[4]);
+  const days = Array.from({ length: D.daysInMonth }, (_, i) => i + 1);
+  const cumMap = {}; let run = 0; D.dates.forEach(d => { run += all[d]; cumMap[Number(d.slice(8, 10))] = run; });
+  let last = 0; const cum = days.map(dd => { if (cumMap[dd] !== undefined) last = cumMap[dd]; return dd <= (D.dataThrough ? Number(D.dataThrough.slice(8, 10)) : 0) ? last : null; });
+  const isCompany = !ST.rm && !ST.am;
+  if (chC) chC.destroy();
+  chC = new Chart(cCum, { type: 'line', data: { labels: days, datasets: [
+    { label: 'ยอดสะสม', data: cum, borderColor: '#0b5cad', backgroundColor: 'rgba(14,165,233,.15)', fill: true, tension: .25, pointRadius: 2 },
+    ...(isCompany ? [{ label: 'เส้นทางเป้า ฿' + (D.config.targetAmount / 1e6) + 'M', data: days.map(d => D.config.targetAmount / D.daysInMonth * d), borderColor: '#ef4444', borderDash: [6, 4], pointRadius: 0 }] : [])] },
+    options: { responsive: true, plugins: { legend: { labels: { font: { family: 'Kanit' } } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ฿' + fmt(c.parsed.y) } } },
+      scales: { y: { beginAtZero: true, ticks: { callback: v => (v / 1e6).toFixed(1) + 'M' } }, x: { title: { display: true, text: 'วันที่' } } } } });
+}
+
+function renderTops() {
+  const t = D.topModels || [];
+  tops.innerHTML = t.length ? '<ol>' + t.slice(0, 15).map(o => `<li><span>${esc(o.model)} <span class="mut">${esc(o.brand)}</span></span><span><b>${fmt(o.q)}</b> ชิ้น · ฿${fmt(o.amt)}</span></li>`).join('') + '</ol>' : '<div class="empty">ยังไม่มียอด Power Bank</div>';
+}
+</script>
+</body>
+</html>

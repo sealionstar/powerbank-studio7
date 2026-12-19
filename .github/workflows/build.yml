@@ -1,0 +1,33 @@
+name: Build Power Bank data
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/sales/**'
+      - 'data/zoning.csv'
+      - 'config.json'
+      - 'scripts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openpyxl
+      - run: python scripts/build.py
+      - name: Commit data.json
+        run: |
+          git config user.name "powerbank-bot"
+          git config user.email "powerbank-bot@users.noreply.github.com"
+          git add data.json
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "Update data.json ($(TZ=Asia/Bangkok date '+%Y-%m-%d %H:%M'))"
+          git push
