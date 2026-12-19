@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Power Bank Challenge · Studio7</title>
+<title>Power Bank Studio7</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   :root{
     --bg:#f3f7fb; --card:#fff; --ink:#0f172a; --mut:#64748b; --line:#e2e8f0;
@@ -64,6 +65,21 @@
   .note{font-size:12px;color:var(--mut);margin-top:10px;line-height:1.6}
   .empty{padding:40px;text-align:center;color:var(--mut)}
   canvas{max-height:300px}
+  .upbtn{border:0;background:#0f172a;color:#fff;font:inherit;font-weight:700;font-size:13px;padding:9px 14px;border-radius:12px;cursor:pointer}
+  .upbtn:hover{background:#1e293b}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .modal.on{display:flex}
+  .mbox{background:#fff;border-radius:18px;max-width:560px;width:100%;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);max-height:90vh;overflow:auto}
+  .mbox h3{margin:0 0 6px;font-size:17px}
+  .drop{border:2px dashed #93c5fd;border-radius:14px;padding:22px;text-align:center;color:#0b5cad;background:#f0f9ff;cursor:pointer;margin:12px 0}
+  .drop.hov{background:#e0f2fe}
+  .mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:#fff;font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:10px;cursor:pointer}
+  .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn:disabled{opacity:.5;cursor:default}
+  .prev{font-size:13px;margin-top:8px}
+  .prev table{font-size:12.5px}
+  .msg{font-size:12.5px;margin-top:8px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -72,14 +88,17 @@
     <div class="ttl">
       <div class="logo">🔋</div>
       <div>
-        <h1 id="ttl">Power Bank Challenge</h1>
+        <h1 id="ttl">Power Bank Studio7</h1>
         <div class="sub" id="sub">กำลังโหลดข้อมูล…</div>
       </div>
     </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="upbtn" id="upOpen">⬆️ อัปโหลดยอดขาย</button>
     <div class="seg" id="rangeSeg">
       <button data-r="mtd" class="on">ทั้งเดือน (MTD)</button>
       <button data-r="7d">7 วันล่าสุด</button>
       <button data-r="last">วันล่าสุด</button>
+    </div>
     </div>
   </header>
 
@@ -124,8 +143,9 @@ let D = null, ST = { range: 'mtd', lvl: 'rm', rm: '', am: '', q: '', sort: { k: 
 let chD = null, chC = null;
 
 fetch('data.json?v=' + Date.now()).then(r => r.json()).then(j => { D = j; init(); }).catch(e => {
-  document.getElementById('sub').textContent = 'ยังไม่มีข้อมูล (data.json) — วางไฟล์ยอดขายใน data/sales/ แล้วรัน build';
+  document.getElementById('sub').textContent = 'ยังไม่มีข้อมูล — กดปุ่ม ⬆️ อัปโหลดยอดขาย';
 });
+document.addEventListener('DOMContentLoaded', setupUpload);
 
 function init() {
   const c = D.config, [y, m] = c.month.split('-').map(Number);
@@ -133,7 +153,7 @@ function init() {
   D.br = {}; D.branches.forEach(b => D.br[b.id] = b);
   D.dates = [...new Set(D.daily.map(r => r[1]))].sort();
   const mn = new Date(y, m - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
-  document.getElementById('ttl').textContent = (c.title || 'Power Bank Challenge') + ' · ' + mn;
+  document.getElementById('ttl').textContent = (c.title || 'Power Bank Studio7') + ' · ' + mn;
   document.getElementById('sub').textContent = `ข้อมูลถึง ${D.dataThrough ? TH_DATE(D.dataThrough) : '—'} · อัปเดต ${D.updatedAt} · เป้า %ATT ${c.targetAtt}% · เป้ายอดเงินทั้งบริษัท ${fmtM(c.targetAmount)}`;
   const rms = [...new Set(D.branches.map(b => b.rm))].sort((a, b) => a.localeCompare(b, 'th'));
   fRm.innerHTML = '<option value="">ทุก RM</option>' + rms.map(r => `<option>${esc(r)}</option>`).join('');
@@ -301,9 +321,161 @@ function renderCharts() {
 }
 
 function renderTops() {
-  const t = D.topModels || [];
+  let t = D.topModels || [];
+  if (D.modelsDaily) {
+    const g = {};
+    D.modelsDaily.forEach(([d, m, b, q, a]) => { const o = g[m] || (g[m] = { model: m, brand: b, q: 0, amt: 0 }); o.q += q; o.amt += a; });
+    t = Object.values(g).sort((x, y) => y.amt - x.amt || y.q - x.q);
+  }
   tops.innerHTML = t.length ? '<ol>' + t.slice(0, 15).map(o => `<li><span>${esc(o.model)} <span class="mut">${esc(o.brand)}</span></span><span><b>${fmt(o.q)}</b> ชิ้น · ฿${fmt(o.amt)}</span></li>`).join('') + '</ol>' : '<div class="empty">ยังไม่มียอด Power Bank</div>';
 }
+
+// ================= ⬆️ อัปโหลดยอดขาย (อ่านไฟล์ในเบราว์เซอร์ → สรุปยอดรายสาขา → รวมกับยอดสะสม → commit data.json ขึ้น GitHub) =================
+const GH = { owner: 'sealionstar', repo: 'powerbank-studio7', path: 'data.json', branch: 'main' };
+const TOK_KEY = 'pb_gh_token';
+let UP = null; // { days: {date: {rows:[[bid,date,ip,pb,amt]], models:[[date,model,brand,q,amt]], n}}, files: [] }
+const lowS = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+const numV = v => typeof v === 'number' ? v : (parseFloat(String(v ?? '').replace(/,/g, '')) || 0);
+function parseDateV(v) {
+  if (v instanceof Date && !isNaN(v)) return v.getFullYear() + '-' + String(v.getMonth() + 1).padStart(2, '0') + '-' + String(v.getDate()).padStart(2, '0');
+  const s = String(v ?? '');
+  let m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) { let y = +m[3]; if (y > 2400) y -= 543; return y + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0'); }
+  m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) { let y = +m[1]; if (y > 2400) y -= 543; return y + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[3]).padStart(2, '0'); }
+  return null;
+}
+const ALIAS = { name: ['product(name)', 'name', 'ชื่อสินค้า'], qty: ['number', 'qty', 'จำนวน'], amt: ['ราคาขายตามบิล', 'total', 'amount', 'ยอดขาย'], cat: ['category(name)', 'category'], sub: ['subcategory', 'supcategory'], brand: ['brand'], model: ['model'], bid: ['branch(id)', 'branch'], date: ['docdate', 'date', 'วันที่'] };
+function headMap(h) { const k = h.map(x => lowS(x).replace(/ /g, '')); const o = {}; for (const [key, names] of Object.entries(ALIAS)) for (const n of names) { const i = k.indexOf(n); if (i !== -1) { o[key] = i; break; } } return o; }
+function isPB(cat, sub, name) { return cat.includes('power bank') || cat.includes('powerbank') || sub.includes('power bank') || sub.includes('powerbank') || name.includes('powerbank') || name.includes('แบตสำรอง'); }
+function isIP(cat, sub, amt, minp) { if (cat !== 'iphone' || amt < minp) return false; return !['case', 'film', 'cable', 'adapter', 'power'].some(b => cat.includes(b) || sub.includes(b)); }
+
+function setupUpload() {
+  const M = document.getElementById('upModal');
+  upOpen.onclick = () => { M.classList.add('on'); tokRefresh(); };
+  upCancel.onclick = () => M.classList.remove('on');
+  upDrop.onclick = () => upFile.click();
+  upDrop.ondragover = e => { e.preventDefault(); upDrop.classList.add('hov'); };
+  upDrop.ondragleave = () => upDrop.classList.remove('hov');
+  upDrop.ondrop = e => { e.preventDefault(); upDrop.classList.remove('hov'); readFiles([...e.dataTransfer.files]); };
+  upFile.onchange = () => readFiles([...upFile.files]);
+  tokSave.onclick = () => { const v = tokIn.value.trim(); if (v) { try { localStorage.setItem(TOK_KEY, v); } catch (e) {} tokIn.value = ''; tokRefresh(); } };
+  tokClear.onclick = () => { try { localStorage.removeItem(TOK_KEY); } catch (e) {} tokRefresh(); };
+  upSave.onclick = saveUpload;
+}
+function getTok() { try { return localStorage.getItem(TOK_KEY) || ''; } catch (e) { return ''; } }
+function tokRefresh() { const t = getTok(); tokState.textContent = t ? '· บันทึกไว้แล้ว ✅' : '· ยังไม่ได้ใส่'; tokBox.open = !t; }
+
+async function readFiles(files) {
+  if (!files.length) return;
+  if (typeof XLSX === 'undefined') { upMsg.innerHTML = '❌ โหลดตัวอ่าน Excel ไม่สำเร็จ ลองรีเฟรชหน้า'; return; }
+  if (!D) { upMsg.innerHTML = '❌ ยังโหลดโครงสร้างสาขาไม่ได้ (data.json)'; return; }
+  const cfg = D.config, [Y, Mo] = cfg.month.split('-'), minp = +cfg.minIphonePrice || 5000;
+  const zone = new Set(D.branches.map(b => String(b.id)));
+  UP = { days: {}, files: [], skipped: new Set() };
+  files.sort((a, b) => a.name.localeCompare(b.name));
+  for (const f of files) {
+    upMsg.innerHTML = '⏳ กำลังอ่าน ' + esc(f.name) + ' …';
+    try {
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+      const hm = headMap(rows[0] || []);
+      if (hm.bid === undefined || hm.qty === undefined || hm.date === undefined) { upMsg.innerHTML = '❌ ' + esc(f.name) + ': หัวคอลัมน์ไม่ตรง (ต้องมี Branch (ID), Number, Doc Date)'; continue; }
+      const fd = {};
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i]; if (!r) continue;
+        const ds = parseDateV(r[hm.date]); if (!ds || ds.slice(0, 7) !== Y + '-' + Mo) continue;
+        const bid = String(r[hm.bid] ?? '').replace(/\D/g, '').replace(/^0+/, '');
+        const day = fd[ds] || (fd[ds] = { br: {}, md: {}, n: 0 });
+        day.n++;
+        if (!zone.has(bid)) { UP.skipped.add(bid); continue; }
+        const cat = lowS(r[hm.cat]), sub = lowS(r[hm.sub]), name = lowS(r[hm.name]), qty = numV(r[hm.qty]), amt = numV(r[hm.amt]);
+        const b = day.br[bid] || (day.br[bid] = { ip: 0, pb: 0, amt: 0 });
+        if (isIP(cat, sub, amt, minp)) b.ip += qty;
+        if (isPB(cat, sub, name)) {
+          b.pb += qty; b.amt += amt;
+          const mk = String(r[hm.model] ?? '').trim() || String(r[hm.name] ?? '').trim();
+          const m = day.md[mk] || (day.md[mk] = { brand: String(r[hm.brand] ?? '').trim(), q: 0, amt: 0 }); m.q += qty; m.amt += amt;
+        }
+      }
+      Object.keys(fd).forEach(ds => UP.days[ds] = fd[ds]); // ไฟล์ที่ชื่อเรียงทีหลังทับวันเดียวกัน
+      UP.files.push(f.name);
+    } catch (e) { upMsg.innerHTML = '❌ อ่าน ' + esc(f.name) + ' ไม่สำเร็จ: ' + esc(e.message); }
+  }
+  const ds = Object.keys(UP.days).sort();
+  if (!ds.length) { upPrev.innerHTML = ''; upSave.disabled = true; if (!upMsg.textContent.startsWith('❌')) upMsg.innerHTML = '❌ ไม่พบยอดของเดือน ' + cfg.month + ' ในไฟล์'; return; }
+  const have = new Set(D.dates || []);
+  upPrev.innerHTML = '<div class="tw"><table><thead><tr><th>วันที่</th><th class="r">iPhone</th><th class="r">Power Bank</th><th class="r">%ATT</th><th class="r">ยอดเงิน</th><th>สถานะ</th></tr></thead><tbody>' + ds.map(d => {
+    const t = Object.values(UP.days[d].br).reduce((o, v) => (o.ip += v.ip, o.pb += v.pb, o.amt += v.amt, o), { ip: 0, pb: 0, amt: 0 });
+    return `<tr><td>${TH_DATE(d)}</td><td class="r">${fmt(t.ip)}</td><td class="r b">${fmt(t.pb)}</td><td class="r">${pct(t.pb, t.ip).toFixed(1)}%</td><td class="r">${fmt(t.amt)}</td><td>${have.has(d) ? '<span class="pill p-warn">แทนที่ยอดเดิม</span>' : '<span class="pill p-ok">เพิ่มใหม่</span>'}</td></tr>`;
+  }).join('') + '</tbody></table></div>';
+  upMsg.innerHTML = '✅ อ่านแล้ว ' + UP.files.length + ' ไฟล์' + (UP.skipped.size ? ' · ไม่นับ ' + UP.skipped.size + ' สาขาที่ไม่ใช่ Studio7 (ไม่อยู่ในโครงสร้างทีม)' : '') + ' — ตรวจตัวเลขแล้วกด “บันทึกยอดสะสมขึ้นเว็บ”';
+  upSave.disabled = false;
+}
+
+function mergeUpload() {
+  const newDates = new Set(Object.keys(UP.days));
+  const out = JSON.parse(JSON.stringify(D));
+  ['br', 'daysInMonth', 'dates'].forEach(k => delete out[k]);
+  out.daily = (D.daily || []).filter(r => !newDates.has(r[1]));
+  const md = (D.modelsDaily || []).filter(r => !newDates.has(r[0]));
+  for (const ds of newDates) {
+    for (const [bid, v] of Object.entries(UP.days[ds].br)) if (v.ip || v.pb || v.amt) out.daily.push([bid, ds, Math.round(v.ip), Math.round(v.pb), Math.round(v.amt * 100) / 100]);
+    for (const [mk, v] of Object.entries(UP.days[ds].md)) md.push([ds, mk, v.brand, Math.round(v.q), Math.round(v.amt * 100) / 100]);
+  }
+  out.daily.sort((a, b) => a[1].localeCompare(b[1]) || String(a[0]).localeCompare(String(b[0])));
+  md.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+  out.modelsDaily = md;
+  const g = {}; md.forEach(([d, m, b, q, a]) => { const o = g[m] || (g[m] = { model: m, brand: b, q: 0, amt: 0 }); o.q += q; o.amt += a; });
+  out.topModels = Object.values(g).sort((x, y) => y.amt - x.amt || y.q - x.q).slice(0, 30);
+  const all = [...new Set(out.daily.map(r => r[1]))].sort();
+  out.dataThrough = all.length ? all[all.length - 1] : null;
+  const n = new Date(Date.now() + 7 * 3600e3); out.updatedAt = n.toISOString().slice(0, 16).replace('T', ' ');
+  out.sourceFiles = [...new Set([...(D.sourceFiles || []), ...UP.files])].slice(-60);
+  out.rowCount = (D.rowCount || 0);
+  return out;
+}
+
+function b64utf8(str) { const bytes = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
+
+async function saveUpload() {
+  const tok = getTok();
+  if (!tok) { upMsg.innerHTML = '🔑 ใส่ GitHub token ก่อน (ครั้งแรกครั้งเดียว)'; tokBox.open = true; return; }
+  if (!UP) return;
+  upSave.disabled = true; upMsg.innerHTML = '⏳ กำลังบันทึก…';
+  const api = `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.path}`;
+  const hdr = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' };
+  try {
+    // ดึง data.json ล่าสุดจาก GitHub ก่อน (กันทับยอดที่คนอื่นอัปโหลดไว้)
+    const cur = await fetch(api + '?ref=' + GH.branch, { headers: hdr, cache: 'no-store' });
+    if (cur.status === 401 || cur.status === 403) throw new Error('token ไม่ถูกต้องหรือไม่มีสิทธิ์ (' + cur.status + ')');
+    let sha;
+    if (cur.ok) { const j = await cur.json(); sha = j.sha; try { const latest = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g, '')), c => c.charCodeAt(0)))); D.daily = latest.daily; D.modelsDaily = latest.modelsDaily || D.modelsDaily; D.sourceFiles = latest.sourceFiles; } catch (e) {} }
+    const out = mergeUpload();
+    const body = { message: 'อัปโหลดยอด ' + Object.keys(UP.days).sort().join(', ') + ' (' + UP.files.join(', ') + ')', content: b64utf8(JSON.stringify(out)), branch: GH.branch };
+    if (sha) body.sha = sha;
+    const res = await fetch(api, { method: 'PUT', headers: hdr, body: JSON.stringify(body) });
+    if (!res.ok) { const t = await res.text(); throw new Error('GitHub ' + res.status + ': ' + t.slice(0, 160)); }
+    D = out; init();
+    upMsg.innerHTML = '✅ บันทึกแล้ว · หน้าเว็บอัปเดตทันทีในเครื่องนี้ · คนอื่นจะเห็นภายใน 1–2 นาที';
+    UP = null; upPrev.innerHTML = '';
+  } catch (e) { upMsg.innerHTML = '❌ บันทึกไม่สำเร็จ: ' + esc(e.message); upSave.disabled = false; }
+}
 </script>
+<div class="modal" id="upModal">
+  <div class="mbox">
+    <h3>⬆️ อัปโหลดยอดขายรายวัน (ไฟล์ 1724)</h3>
+    <div class="mut" style="font-size:12.5px">ไฟล์ถูกอ่านและสรุปยอดในเครื่องของพี่เท่านั้น · ส่งขึ้น GitHub เฉพาะยอดรวมรายสาขา (ไม่มีชื่อลูกค้า/พนักงาน) · วันที่ซ้ำกับที่มีอยู่ จะแทนที่ทั้งวัน วันอื่นสะสมต่อ</div>
+    <div class="drop" id="upDrop">ลากไฟล์ .xlsx มาวางที่นี่ หรือกดเพื่อเลือกไฟล์ (เลือกหลายไฟล์ได้)<input type="file" id="upFile" accept=".xlsx,.xls,.csv" multiple hidden></div>
+    <div class="prev" id="upPrev"></div>
+    <details id="tokBox" style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;font-weight:600">🔑 GitHub token <span id="tokState" class="mut"></span></summary>
+      <div class="msg">ใช้ Fine-grained token ของ repo <b>powerbank-studio7</b> สิทธิ์ <b>Contents: Read and write</b> · บันทึกไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น</div>
+      <div style="display:flex;gap:6px;margin-top:6px"><input type="password" id="tokIn" placeholder="github_pat_…" style="flex:1;font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:10px"><button class="btn" id="tokSave">บันทึก</button><button class="btn" id="tokClear">ล้าง</button></div>
+    </details>
+    <div class="msg" id="upMsg"></div>
+    <div class="mrow"><button class="btn" id="upCancel">ปิด</button><button class="btn pri" id="upSave" disabled>💾 บันทึกยอดสะสมขึ้นเว็บ</button></div>
+  </div>
+</div>
 </body>
 </html>

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Power Bank Challenge Studio7 — build data.json จากไฟล์ยอดขายรายวันทั้งบริษัท
+Power Bank Studio7 — build data.json จากไฟล์ยอดขายรายวันทั้งบริษัท
 
 วิธีใช้:
   1) วางไฟล์ Excel ยอดขาย (.xlsx) ไว้ในโฟลเดอร์ data/sales/  (วางหลายไฟล์ได้ ระบบรวมให้ และตัดแถวซ้ำด้วย Doc No + Serial + Product)
@@ -23,7 +23,7 @@ ZONING = os.path.join(ROOT, 'data', 'zoning.csv')
 OUT = os.path.join(ROOT, 'data.json')
 CONFIG = os.path.join(ROOT, 'config.json')
 
-CFG = {"title": "Power Bank Challenge", "month": "2026-12", "targetAtt": 10, "targetAmount": 6000000, "minIphonePrice": 5000, "incentiveAm": 1500}
+CFG = {"title": "Power Bank Studio7", "month": "2026-12", "targetAtt": 10, "targetAmount": 6000000, "minIphonePrice": 5000, "incentiveAm": 1500}
 if os.path.exists(CONFIG):
     CFG.update(json.load(open(CONFIG, encoding='utf-8')))
 
@@ -200,12 +200,14 @@ def main():
             chosen[ds] = slot
     day = {}
     models = defaultdict(lambda: {"q": 0, "amt": 0.0, "brand": ""})
+    models_daily = []   # [date, model, brand, qty, amount] — ใช้รวมยอดสะสมตอนอัปโหลดจากหน้าเว็บ
     for ds, slot in chosen.items():
         nrows += slot["n"]
         for bid, v in slot["day"].items():
             day[(bid, ds)] = v
         for mk, v in slot["models"].items():
             models[mk]["q"] += v["q"]; models[mk]["amt"] += v["amt"]; models[mk]["brand"] = v["brand"]
+            models_daily.append([ds, mk, v["brand"], int(v["q"]), round(v["amt"], 2)])
 
     branches = dict(zoning)
 
@@ -220,6 +222,7 @@ def main():
         "branches": list(branches.values()),
         "daily": rows,                      # [branchId, date, iPhoneUnits, powerBankUnits, powerBankAmount]
         "topModels": top,
+        "modelsDaily": sorted(models_daily),
     }
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
