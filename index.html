@@ -277,7 +277,7 @@ function renderMotive() {
   const tag = ['ทุกบิล = โอกาสขาย Power Bank 1 ชิ้น 🔋', 'ถามทุกคน “มีแบตสำรองหรือยังคะ/ครับ?” 🙌', 'เสนอคู่กับ iPhone ทุกเครื่อง ไม่มีพลาด 💪'][lastDay % 3];
   const lines = [];
   lines.push(`🔋 Power Bank Studio7 · ข้อมูลถึง ${D.dataThrough ? TH_DATE(D.dataThrough) : '-'}`);
-  lines.push(`ทั้งบริษัท %ATT ${att.toFixed(1)}% (เป้า ${T}%) · ยอดเงิน ${fmtM(all.amt)} / ${fmtM(c.targetAmount)}`);
+  lines.push(`Studio7 Powerbank  %ATT ${att.toFixed(1)}% (เป้า ${T}%) · ยอดเงิน ${fmtM(all.amt)} / ${fmtM(c.targetAmount)}`);
   lines.push(`🎯 อีก ${left} วัน ถ้าทุกโซนช่วยกันขายวันละ ${fmt(needPbDay)} ชิ้น (ตอนนี้เฉลี่ย ${fmt(pbDay)} ชิ้น/วัน) เราถึง ${T}% แน่นอน · ยอดเงินต้องทำวันละ ฿${fmt(needAmtDay)}`);
   if (won.length) lines.push(`🏆 ยินดีด้วย! ถึงเป้าแล้วรับ ฿${fmt(c.incentiveAm)}: ${won.map(a => a.k + ' (' + a.att.toFixed(1) + '%)').join(', ')}`);
   if (close.length) lines.push(`🔥 อีกนิดเดียว! ${close.map(a => a.k + ' อีก ' + fmt(a.need) + ' ชิ้น').join(' · ')}`);
