@@ -214,6 +214,7 @@ def main():
     for path, fd in per_file:
         for ds, slot in fd.items():
             chosen[ds] = slot
+    maxd = datetime.date.fromisoformat(max(chosen)) if chosen else None
     day = {}
     models = defaultdict(lambda: {"q": 0, "amt": 0.0, "brand": ""})
     models_daily = []   # [date, model, brand, qty, amount] — ใช้รวมยอดสะสมตอนอัปโหลดจากหน้าเว็บ
