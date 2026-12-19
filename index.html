@@ -389,7 +389,8 @@ function renderTops() {
     D.modelsDaily.forEach(([d, m, b, q, a]) => { const o = g[m] || (g[m] = { model: m, brand: b, q: 0, amt: 0 }); o.q += q; o.amt += a; });
     t = Object.values(g).sort((x, y) => y.amt - x.amt || y.q - x.q);
   }
-  tops.innerHTML = t.length ? '<ol>' + t.slice(0, 15).map(o => `<li><span>${esc(o.model)} <span class="mut">${esc(o.brand)}</span></span><span><b>${fmt(o.q)}</b> ชิ้น · ฿${fmt(o.amt)}</span></li>`).join('') + '</ol>' : '<div class="empty">ยังไม่มียอด Power Bank</div>';
+  // 🆕 2026-12-19 (AM ขอ): ตารางรุ่นขายดี + คอลัมน์ราคา (ราคาขายเฉลี่ยต่อชิ้น = ยอดเงิน ÷ ชิ้น)
+  tops.innerHTML = t.length ? '<div class="tw"><table><thead><tr><th class="c">#</th><th>รุ่น</th><th>แบรนด์</th><th class="r">ราคา/ชิ้น</th><th class="r">ชิ้น</th><th class="r">ยอดเงิน</th></tr></thead><tbody>' + t.slice(0, 15).map((o, i) => `<tr><td class="c"><span class="rank ${i < 3 ? 'g' + (i + 1) : ''}">${i + 1}</span></td><td><b>${esc(o.model)}</b></td><td class="mut">${esc(o.brand)}</td><td class="r">฿${fmt(o.q ? o.amt / o.q : 0)}</td><td class="r b">${fmt(o.q)}</td><td class="r">฿${fmt(o.amt)}</td></tr>`).join('') + '</tbody></table></div><div class="note">ราคา/ชิ้น = ราคาขายเฉลี่ยตามบิล (ยอดเงิน ÷ จำนวนชิ้น) · เรียงตามยอดเงิน</div>' : '<div class="empty">ยังไม่มียอด Power Bank</div>';
 }
 
 // ================= ⬆️ อัปโหลดยอดขาย (อ่านไฟล์ในเบราว์เซอร์ → สรุปยอดรายสาขา → รวมกับยอดสะสม → commit data.json ขึ้น GitHub) =================
