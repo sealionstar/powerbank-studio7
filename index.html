@@ -8,7 +8,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <style>
   :root{
     --bg:#f3f7fb; --card:#fff; --ink:#0f172a; --mut:#64748b; --line:#e2e8f0;
@@ -98,7 +97,6 @@
       </div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-    <button class="upbtn" id="snapBtn" data-nosnap style="background:#0b5cad">📷 คัดลอกรูป</button>
     <button class="upbtn" id="upOpen" data-nosnap>⬆️ อัปโหลดยอดขาย</button>
     <div class="seg" id="rangeSeg">
       <button data-r="mtd" class="on">ทั้งเดือน (MTD)</button>
@@ -543,24 +541,7 @@ async function saveUpload() {
   } catch (e) { upMsg.innerHTML = '❌ บันทึกไม่สำเร็จ: ' + esc(e.message); upSave.disabled = false; }
 }
 
-// 🆕 2026-12-19 (AM ขอ): 📷 คัดลอกรูป = การ์ดสรุป + ตาราง RM + Ranking AM (เป็นรูป PNG ลงคลิปบอร์ด ไว้วาง LINE)
-document.addEventListener('DOMContentLoaded', () => {
-  const b = document.getElementById('snapBtn'); if (!b) return;
-  b.onclick = async () => {
-    if (typeof html2canvas === 'undefined') { alert('โหลดตัวทำรูปไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
-    const old = b.textContent; b.textContent = '⏳ กำลังทำรูป…'; b.disabled = true;
-    try {
-      const el = document.getElementById('snap');
-      const canvas = await html2canvas(el, { scale: 2, x: el.getBoundingClientRect().left + window.scrollX - 12, width: el.offsetWidth + 24,  backgroundColor: '#f3f7fb', useCORS: true, ignoreElements: x => x.hasAttribute && x.hasAttribute('data-nosnap') });
-      const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-      let copied = false;
-      try { if (navigator.clipboard && window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } } catch (e) {}
-      if (!copied) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'PowerBank-' + (D && D.dataThrough || 'today') + '.png'; a.click(); }
-      b.textContent = copied ? '✅ คัดลอกรูปแล้ว วางใน LINE ได้เลย' : '⬇️ ดาวน์โหลดรูปแล้ว';
-    } catch (e) { b.textContent = '❌ ทำรูปไม่สำเร็จ'; }
-    setTimeout(() => { b.textContent = old; b.disabled = false; }, 2500);
-  };
-});
+
 </script>
 <div class="modal" id="upModal">
   <div class="mbox">
