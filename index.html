@@ -215,7 +215,7 @@ function renderKpis(rows) {
       <div class="v">${att.toFixed(1)}%</div>
       <div class="bar"><i style="width:${Math.min(100, att / 15 * 100)}%"></i><span class="tick" style="left:${c.targetAtt / 15 * 100}%"></span></div>
       <div class="s">เป้า ${c.targetAtt}% · ${att >= c.targetAtt ? '✅ ถึงเป้าแล้ว' : 'ยังขาดอีก ' + fmt(need) + ' ชิ้น'}</div></div>
-    <div class="k"><div class="l">ชิ้น Power Bank / เครื่อง iPhone</div><div class="v">${fmt(t.pb)} <span class="mut" style="font-size:16px">/ ${fmt(t.ip)}</span></div>
+    <div class="k"><div class="l">ชิ้น Power Bank</div><div class="v">${fmt(t.pb)}</div>
       <div class="s">${rangeTxt} · ${esc(scopeTxt)}</div></div>
     <div class="k"><div class="l">ยอดเงิน Power Bank ${isCompany ? 'ทั้งบริษัท' : esc(scopeTxt)} (ทั้งเดือน)</div><div class="v">${fmtM(mtd.amt)}</div>
       ${isCompany ? `<div class="bar"><i style="width:${Math.min(100, amtPct)}%;background:${amtPct >= lastDay / D.daysInMonth * 100 ? '#16a34a' : '#f59e0b'}"></i><span class="tick" style="left:${Math.min(100, lastDay / D.daysInMonth * 100)}%"></span></div>
@@ -253,7 +253,7 @@ function renderTable(rows) {
   const cols = [['#', null, 'c'], [L === 'rm' ? 'RM' : (L === 'am' ? 'AM' : 'สาขา'), 'k', ''],
     ...(L === 'br' ? [['AM / RM', 'am', '']] : (L === 'am' ? [['RM', 'rm', '']] : [])),
     ...(L !== 'br' ? [['สาขา', 'cnt', 'r']] : []),
-    ['เครื่อง iPhone', 'ip', 'r'], ['ชิ้น Power Bank', 'pb', 'r'], ['%ATT', 'att', ''], ['ขาดอีก (ชิ้น)', 'need', 'r'], ['ยอดเงิน PB', 'amt', 'r'], ['สัดส่วนเงิน', 'amt', 'r'],
+    ['ชิ้น Power Bank', 'pb', 'r'], ['%ATT', 'att', ''], ['ขาดอีก (ชิ้น)', 'need', 'r'], ['ยอดเงิน PB', 'amt', 'r'], ['สัดส่วนเงิน', 'amt', 'r'],
     ...(L === 'am' ? [['Incentive AM (ทั้งเดือน)', 'incAtt', 'c']] : [])];
   th.innerHTML = '<tr>' + cols.map(([t, k, a]) => `<th class="${a}" ${k ? `data-k="${k}"` : ''}>${t}${k && s.k === k ? (s.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`).join('') + '</tr>';
   th.onclick = e => { const h = e.target.closest('th'); if (!h || !h.dataset.k) return; const k = h.dataset.k; ST.sort = { k, dir: ST.sort.k === k ? -ST.sort.dir : (k === 'k' || k === 'am' || k === 'rm' ? 1 : -1) }; render(); };
@@ -266,7 +266,7 @@ function renderTable(rows) {
       <td>${name}</td>
       ${L === 'br' ? `<td class="mut">${esc(o.am)} · ${esc(o.rm)}</td>` : (L === 'am' ? `<td class="mut">${esc(o.rm)}</td>` : '')}
       ${L !== 'br' ? `<td class="r">${o.cnt}</td>` : ''}
-      <td class="r">${fmt(o.ip)}</td><td class="r b">${fmt(o.pb)}</td>
+      <td class="r b">${fmt(o.pb)}</td>
       <td><span class="mini"><i style="width:${Math.min(100, o.att / 20 * 100)}%;background:${col(o.att)}"></i><span class="t" style="left:${T / 20 * 100}%"></span></span><span class="pill p-${c}">${o.ip ? o.att.toFixed(1) + '%' : '—'}</span></td>
       <td class="r ${o.need ? 'b' : 'mut'}">${o.need ? fmt(o.need) : '✓'}</td>
       <td class="r">${fmt(o.amt)}</td><td class="r mut">${pct(o.amt, totAmt).toFixed(1)}%</td>
@@ -381,7 +381,7 @@ async function readFiles(files) {
       const buf = await f.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array', cellDates: true });
       const fd = {};
-      let okSheets = 0;
+      let okSheets = 0, lastIp = '', lastPb = '';
       // 🆕 2026-12-19: อ่านทุกชีต (ไฟล์แบบใหม่แยกชีต PB / IP) — ชีตที่หัวคอลัมน์ไม่ใช่ตารางยอดขายจะถูกข้าม
       for (const sn of wb.SheetNames) {
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
@@ -397,14 +397,17 @@ async function readFiles(files) {
         if (!zone.has(bid)) { UP.skipped.add(bid); continue; }
         const cat = lowS(r[hm.cat]), sub = lowS(r[hm.sub]), name = lowS(r[hm.name]), qty = numV(r[hm.qty]), amt = numV(r[hm.amt]);
         const b = day.br[bid] || (day.br[bid] = { ip: 0, pb: 0, amt: 0 });
-        if (isIP(cat, sub, amt, minp)) b.ip += qty;
+        if (isIP(cat, sub, amt, minp)) { b.ip += qty; if (ds > lastIp) lastIp = ds; }
         if (isPB(cat, sub, name)) {
+          if (ds > lastPb) lastPb = ds;
           b.pb += qty; b.amt += amt;
           const mk = String(r[hm.model] ?? '').trim() || String(r[hm.name] ?? '').trim();
           const m = day.md[mk] || (day.md[mk] = { brand: String(r[hm.brand] ?? '').trim(), q: 0, amt: 0 }); m.q += qty; m.amt += amt;
         }
       }
       }
+      // ชีต PB กับ IP ดึงมาไม่พร้อมกัน → ตัดวันท้ายที่มียอดแค่ฝั่งเดียว
+      if (lastIp && lastPb) { const cut = lastIp < lastPb ? lastIp : lastPb; Object.keys(fd).forEach(k => { if (k > cut) { delete fd[k]; UP.cut = (UP.cut || []).concat(k); } }); }
       if (!okSheets) { upMsg.innerHTML = '❌ ' + esc(f.name) + ': หัวคอลัมน์ไม่ตรง (ต้องมี Branch (ID), Number, Doc Date)'; continue; }
       Object.keys(fd).forEach(ds => UP.days[ds] = fd[ds]); // ไฟล์ที่ชื่อเรียงทีหลังทับวันเดียวกัน
       UP.files.push(f.name);
@@ -413,16 +416,19 @@ async function readFiles(files) {
   const ds = Object.keys(UP.days).sort();
   if (!ds.length) { upPrev.innerHTML = ''; upSave.disabled = true; if (!upMsg.textContent.startsWith('❌')) upMsg.innerHTML = '❌ ไม่พบยอดของเดือน ' + cfg.month + ' ในไฟล์'; return; }
   const have = new Set(D.dates || []);
-  upPrev.innerHTML = '<div class="tw"><table><thead><tr><th>วันที่</th><th class="r">iPhone</th><th class="r">Power Bank</th><th class="r">%ATT</th><th class="r">ยอดเงิน</th><th>สถานะ</th></tr></thead><tbody>' + ds.map(d => {
+  upPrev.innerHTML = '<div class="tw"><table><thead><tr><th>วันที่</th><th class="r">Power Bank</th><th class="r">%ATT</th><th class="r">ยอดเงิน</th><th>สถานะ</th></tr></thead><tbody>' + ds.map(d => {
     const t = Object.values(UP.days[d].br).reduce((o, v) => (o.ip += v.ip, o.pb += v.pb, o.amt += v.amt, o), { ip: 0, pb: 0, amt: 0 });
-    return `<tr><td>${TH_DATE(d)}</td><td class="r">${fmt(t.ip)}</td><td class="r b">${fmt(t.pb)}</td><td class="r">${pct(t.pb, t.ip).toFixed(1)}%</td><td class="r">${fmt(t.amt)}</td><td>${have.has(d) ? '<span class="pill p-warn">แทนที่ยอดเดิม</span>' : '<span class="pill p-ok">เพิ่มใหม่</span>'}</td></tr>`;
+    if (!t.ip) UP.noIp = true;
+    return `<tr><td>${TH_DATE(d)}</td><td class="r b">${fmt(t.pb)}</td><td class="r">${t.ip ? pct(t.pb, t.ip).toFixed(1) + '%' : '<span class="pill p-bad">ไม่มียอด iPhone</span>'}</td><td class="r">${fmt(t.amt)}</td><td>${have.has(d) ? '<span class="pill p-warn">แทนที่ยอดเดิม</span>' : '<span class="pill p-ok">เพิ่มใหม่</span>'}</td></tr>`;
   }).join('') + '</tbody></table></div>';
-  upMsg.innerHTML = '✅ อ่านแล้ว ' + UP.files.length + ' ไฟล์' + (UP.skipped.size ? ' · ไม่นับ ' + UP.skipped.size + ' สาขาที่ไม่ใช่ Studio7 (ไม่อยู่ในโครงสร้างทีม)' : '') + ' — ตรวจตัวเลขแล้วกด “บันทึกยอดสะสมขึ้นเว็บ”';
+  if (UP.noIp) { upMsg.innerHTML = '⚠️ บางวันไม่มียอด iPhone — ไฟล์ต้องมีชีต IP (ยอด iPhone) ด้วย ไม่งั้น %ATT จะผิด · ถ้ายังบันทึก ระบบจะไม่ให้บันทึกวันนั้น'; }
+  else upMsg.innerHTML = (UP.cut ? '✂️ ตัดวันที่ ' + UP.cut.map(TH_DATE).join(', ') + ' ออก เพราะยอด iPhone กับ Power Bank ในไฟล์ยังไม่ครบทั้งสองชีต<br>' : '') + '✅ อ่านแล้ว ' + UP.files.length + ' ไฟล์' + (UP.skipped.size ? ' · ไม่นับ ' + UP.skipped.size + ' สาขาที่ไม่ใช่ Studio7 (ไม่อยู่ในโครงสร้างทีม)' : '') + ' — ตรวจตัวเลขแล้วกด “บันทึกยอดสะสมขึ้นเว็บ”';
   upSave.disabled = false;
 }
 
 function mergeUpload() {
-  const newDates = new Set(Object.keys(UP.days));
+  // วันที่ไม่มียอด iPhone (ไฟล์ไม่มีชีต IP) → ไม่ทับยอดเดิม
+  const newDates = new Set(Object.keys(UP.days).filter(ds => Object.values(UP.days[ds].br).reduce((s, v) => s + v.ip, 0) > 0));
   const out = JSON.parse(JSON.stringify(D));
   ['br', 'daysInMonth', 'dates'].forEach(k => delete out[k]);
   out.daily = (D.daily || []).filter(r => !newDates.has(r[1]));

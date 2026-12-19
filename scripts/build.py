@@ -161,6 +161,7 @@ def main():
     for path in files:
         hm = None
         fd = {}
+        last_ip = last_pb = None   # วันล่าสุดที่มียอด iPhone / Power Bank ในไฟล์นี้
         for r in rows_from_file(path):
             if r is None:
                 hm = None
@@ -189,7 +190,9 @@ def main():
                 continue
             if is_iphone_device(cat, sub, name, amt, minp):
                 slot["day"][bid]["ip"] += qty
+                last_ip = ds if last_ip is None or ds > last_ip else last_ip
             if is_powerbank(cat, sub, name):
+                last_pb = ds if last_pb is None or ds > last_pb else last_pb
                 slot["day"][bid]["pb"] += qty
                 slot["day"][bid]["amt"] += amt
                 mk = norm(g('model')) or norm(g('name'))
@@ -198,6 +201,12 @@ def main():
                 slot["models"][mk]["brand"] = norm(g('brand'))
             if maxd is None or d > maxd:
                 maxd = d
+        # 🆕 2026-12-19: ชีต PB กับ IP ดึงมาไม่พร้อมกัน → ตัดวันท้ายที่มียอดแค่ฝั่งเดียว (เช่น IP มีถึง 19 แต่ PB ถึง 18 → ใช้ถึง 18)
+        if last_ip and last_pb:
+            cut = min(last_ip, last_pb)
+            for ds in [k for k in fd if k > cut]:
+                print(f'  ตัดวันที่ {ds} (ยอด iPhone/Power Bank ยังไม่ครบทั้งสองชีต)')
+                del fd[ds]
         per_file.append((path, fd))
         print(f'  {os.path.basename(path)}: ' + (', '.join(sorted(fd)) if fd else 'ไม่มีวันที่ของเดือนนี้'))
 
