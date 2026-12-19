@@ -127,9 +127,9 @@ def rows_from_file(path):
         return
     import openpyxl
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    for ws in wb.worksheets:
+    for ws in wb.worksheets:   # 🆕 2026-12-19: อ่านทุกชีต (ไฟล์แบบใหม่แยกชีต PB / IP) — แต่ละชีตมีหัวตารางของตัวเอง
+        yield None             # สัญญาณขึ้นชีตใหม่ → อ่านหัวตารางใหม่
         yield from ws.iter_rows(values_only=True)
-        break
 
 
 def is_powerbank(cat, sub, name):
@@ -162,10 +162,17 @@ def main():
         hm = None
         fd = {}
         for r in rows_from_file(path):
+            if r is None:
+                hm = None
+                continue
             if hm is None:
+                if not r or all(c is None or str(c).strip() == '' for c in r):
+                    continue
                 hm = header_map(r)
                 if 'bid' not in hm or 'qty' not in hm or 'date' not in hm:
-                    print('ข้ามไฟล์ (หัวตารางไม่ครบ):', os.path.basename(path), hm); break
+                    hm = {'skip': True}   # ชีตที่ไม่ใช่ตารางยอดขาย → ข้ามทั้งชีต
+                continue
+            if hm.get('skip'):
                 continue
             g = lambda k: r[hm[k]] if k in hm and hm[k] < len(r) else None
             d = parse_date(g('date'))

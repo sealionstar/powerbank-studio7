@@ -380,10 +380,14 @@ async function readFiles(files) {
     try {
       const buf = await f.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array', cellDates: true });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
-      const hm = headMap(rows[0] || []);
-      if (hm.bid === undefined || hm.qty === undefined || hm.date === undefined) { upMsg.innerHTML = '❌ ' + esc(f.name) + ': หัวคอลัมน์ไม่ตรง (ต้องมี Branch (ID), Number, Doc Date)'; continue; }
       const fd = {};
+      let okSheets = 0;
+      // 🆕 2026-12-19: อ่านทุกชีต (ไฟล์แบบใหม่แยกชีต PB / IP) — ชีตที่หัวคอลัมน์ไม่ใช่ตารางยอดขายจะถูกข้าม
+      for (const sn of wb.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
+      const hm = headMap(rows[0] || []);
+      if (hm.bid === undefined || hm.qty === undefined || hm.date === undefined) continue;
+      okSheets++;
       for (let i = 1; i < rows.length; i++) {
         const r = rows[i]; if (!r) continue;
         const ds = parseDateV(r[hm.date]); if (!ds || ds.slice(0, 7) !== Y + '-' + Mo) continue;
@@ -400,6 +404,8 @@ async function readFiles(files) {
           const m = day.md[mk] || (day.md[mk] = { brand: String(r[hm.brand] ?? '').trim(), q: 0, amt: 0 }); m.q += qty; m.amt += amt;
         }
       }
+      }
+      if (!okSheets) { upMsg.innerHTML = '❌ ' + esc(f.name) + ': หัวคอลัมน์ไม่ตรง (ต้องมี Branch (ID), Number, Doc Date)'; continue; }
       Object.keys(fd).forEach(ds => UP.days[ds] = fd[ds]); // ไฟล์ที่ชื่อเรียงทีหลังทับวันเดียวกัน
       UP.files.push(f.name);
     } catch (e) { upMsg.innerHTML = '❌ อ่าน ' + esc(f.name) + ' ไม่สำเร็จ: ' + esc(e.message); }
@@ -466,7 +472,7 @@ async function saveUpload() {
 </script>
 <div class="modal" id="upModal">
   <div class="mbox">
-    <h3>⬆️ อัปโหลดยอดขายรายวัน (ไฟล์ 1724)</h3>
+    <h3>⬆️ อัปโหลดยอดขาย (ไฟล์ 1724-PB · ชีต PB + IP)</h3>
     <div class="mut" style="font-size:12.5px">ไฟล์ถูกอ่านและสรุปยอดในเครื่องของพี่เท่านั้น · ส่งขึ้น GitHub เฉพาะยอดรวมรายสาขา (ไม่มีชื่อลูกค้า/พนักงาน) · วันที่ซ้ำกับที่มีอยู่ จะแทนที่ทั้งวัน วันอื่นสะสมต่อ</div>
     <div class="drop" id="upDrop">ลากไฟล์ .xlsx มาวางที่นี่ หรือกดเพื่อเลือกไฟล์ (เลือกหลายไฟล์ได้)<input type="file" id="upFile" accept=".xlsx,.xls,.csv" multiple hidden></div>
     <div class="prev" id="upPrev"></div>
