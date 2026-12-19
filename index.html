@@ -389,11 +389,11 @@ function renderTops() {
   let t = D.topModels || [];
   if (D.modelsDaily) {
     const g = {};
-    D.modelsDaily.forEach(([d, m, b, q, a]) => { const o = g[m] || (g[m] = { model: m, brand: b, q: 0, amt: 0 }); o.q += q; o.amt += a; });
+    D.modelsDaily.forEach(([d, m, b, q, a, ds]) => { const o = g[m] || (g[m] = { model: m, brand: b, desc: ds || '', q: 0, amt: 0 }); o.q += q; o.amt += a; if (!o.desc && ds) o.desc = ds; });
     t = Object.values(g).sort((x, y) => y.amt - x.amt || y.q - x.q);
   }
   // 🆕 2026-12-19 (AM ขอ): ตารางรุ่นขายดี + คอลัมน์ราคา (ราคาขายเฉลี่ยต่อชิ้น = ยอดเงิน ÷ ชิ้น)
-  tops.innerHTML = t.length ? '<div class="tw"><table><thead><tr><th class="c">#</th><th>รุ่น</th><th>แบรนด์</th><th class="r">ราคา/ชิ้น</th><th class="r">ชิ้น</th><th class="r">ยอดเงิน</th></tr></thead><tbody>' + t.slice(0, 15).map((o, i) => `<tr><td class="c"><span class="rank ${i < 3 ? 'g' + (i + 1) : ''}">${i + 1}</span></td><td><b>${esc(o.model)}</b></td><td class="mut">${esc(o.brand)}</td><td class="r">฿${fmt(o.q ? o.amt / o.q : 0)}</td><td class="r b">${fmt(o.q)}</td><td class="r">฿${fmt(o.amt)}</td></tr>`).join('') + '</tbody></table></div><div class="note">ราคา/ชิ้น = ราคาขายเฉลี่ยตามบิล (ยอดเงิน ÷ จำนวนชิ้น) · เรียงตามยอดเงิน</div>' : '<div class="empty">ยังไม่มียอด Power Bank</div>';
+  tops.innerHTML = t.length ? '<div class="tw"><table><thead><tr><th class="c">#</th><th>แบรนด์</th><th>รุ่น</th><th class="r">ราคา/ชิ้น</th><th class="r">ชิ้น</th><th class="r">ยอดเงิน</th></tr></thead><tbody>' + t.slice(0, 15).map((o, i) => `<tr><td class="c"><span class="rank ${i < 3 ? 'g' + (i + 1) : ''}">${i + 1}</span></td><td><b>${esc(o.brand)}</b></td><td>${esc(o.model)}${o.desc ? ` <span class="mut" style="font-size:12px">· ${esc(o.desc)}</span>` : ''}</td><td class="r">฿${fmt(o.q ? o.amt / o.q : 0)}</td><td class="r b">${fmt(o.q)}</td><td class="r">฿${fmt(o.amt)}</td></tr>`).join('') + '</tbody></table></div><div class="note">ราคา/ชิ้น = ราคาขายเฉลี่ยตามบิล (ยอดเงิน ÷ จำนวนชิ้น) · เรียงตามยอดเงิน</div>' : '<div class="empty">ยังไม่มียอด Power Bank</div>';
 }
 
 // ================= ⬆️ อัปโหลดยอดขาย (อ่านไฟล์ในเบราว์เซอร์ → สรุปยอดรายสาขา → รวมกับยอดสะสม → commit data.json ขึ้น GitHub) =================
@@ -413,6 +413,23 @@ function parseDateV(v) {
 }
 const ALIAS = { name: ['product(name)', 'name', 'ชื่อสินค้า'], qty: ['number', 'qty', 'จำนวน'], amt: ['ราคาขายตามบิล', 'total', 'amount', 'ยอดขาย'], cat: ['category(name)', 'category'], sub: ['subcategory', 'supcategory'], brand: ['brand'], model: ['model'], bid: ['branch(id)', 'branch'], date: ['docdate', 'date', 'วันที่'] };
 function headMap(h) { const k = h.map(x => lowS(x).replace(/ /g, '')); const o = {}; for (const [key, names] of Object.entries(ALIAS)) for (const n of names) { const i = k.indexOf(n); if (i !== -1) { o[key] = i; break; } } return o; }
+// รุ่น = คอลัมน์ Model · ถ้าว่าง ใช้รหัสในวงเล็บของชื่อสินค้า เช่น (EP-P203) (ตรงกับ scripts/build.py)
+function modelKey(model, name) {
+  const m = String(model ?? '').replace(/\s+/g, ' ').trim();
+  if (m && /^[\d,.\s]+mah$/i.test(m)) { const c = (name || '').match(/\b([A-Z]{1,4}\d{3,}[A-Z0-9]*)\b/); if (c) return c[1]; }
+  if (m && !/^(null|none)$/i.test(m)) return m.toUpperCase();
+  for (const x of (name || '').matchAll(/\(([A-Za-z0-9][A-Za-z0-9\-]{2,})\)/g)) if (x[1].toUpperCase() !== 'CCC') return x[1].toUpperCase();
+  return (name || '').replace(/\s+/g, ' ').trim();
+}
+function modelDesc(name) {
+  const n = name || '', out = [];
+  const cap = n.match(/(\d{1,2}[,.]?\d{3})\s*mAh/i); if (cap) out.push(Number(cap[1].replace(/[,.]/g, '')).toLocaleString('en-US') + ' mAh');
+  const ws = [...n.matchAll(/(\d+(?:\.\d+)?)\s*W\b/g)].map(x => +x[1]); if (ws.length) out.push(Math.max(...ws) + 'W');
+  const lo = n.toLowerCase();
+  if (lo.includes('magnetic') || lo.includes('magsafe')) out.push('Magnetic'); else if (lo.includes('wireless')) out.push('Wireless');
+  if (lo.includes('built-in') || lo.includes('build-in') || lo.includes('built in')) out.push('มีสายในตัว');
+  return out.join(' · ');
+}
 function isPB(cat, sub, name) { return cat.includes('power bank') || cat.includes('powerbank') || sub.includes('power bank') || sub.includes('powerbank') || name.includes('powerbank') || name.includes('แบตสำรอง'); }
 function isIP(cat, sub, amt, minp) { if (cat !== 'iphone' || amt < minp) return false; return !['case', 'film', 'cable', 'adapter', 'power'].some(b => cat.includes(b) || sub.includes(b)); }
 
@@ -466,8 +483,8 @@ async function readFiles(files) {
         if (isPB(cat, sub, name)) {
           if (ds > lastPb) lastPb = ds;
           b.pb += qty; b.amt += amt;
-          const mk = String(r[hm.model] ?? '').trim() || String(r[hm.name] ?? '').trim();
-          const m = day.md[mk] || (day.md[mk] = { brand: String(r[hm.brand] ?? '').trim(), q: 0, amt: 0 }); m.q += qty; m.amt += amt;
+          const nm0 = String(r[hm.name] ?? '').trim(), mk = modelKey(r[hm.model], nm0);
+          const m = day.md[mk] || (day.md[mk] = { brand: String(r[hm.brand] ?? '').trim(), desc: modelDesc(nm0), q: 0, amt: 0 }); m.q += qty; m.amt += amt;
         }
       }
       }
@@ -500,12 +517,12 @@ function mergeUpload() {
   const md = (D.modelsDaily || []).filter(r => !newDates.has(r[0]));
   for (const ds of newDates) {
     for (const [bid, v] of Object.entries(UP.days[ds].br)) if (v.ip || v.pb || v.amt) out.daily.push([bid, ds, Math.round(v.ip), Math.round(v.pb), Math.round(v.amt * 100) / 100]);
-    for (const [mk, v] of Object.entries(UP.days[ds].md)) md.push([ds, mk, v.brand, Math.round(v.q), Math.round(v.amt * 100) / 100]);
+    for (const [mk, v] of Object.entries(UP.days[ds].md)) md.push([ds, mk, v.brand, Math.round(v.q), Math.round(v.amt * 100) / 100, v.desc || '']);
   }
   out.daily.sort((a, b) => a[1].localeCompare(b[1]) || String(a[0]).localeCompare(String(b[0])));
   md.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
   out.modelsDaily = md;
-  const g = {}; md.forEach(([d, m, b, q, a]) => { const o = g[m] || (g[m] = { model: m, brand: b, q: 0, amt: 0 }); o.q += q; o.amt += a; });
+  const g = {}; md.forEach(([d, m, b, q, a, ds]) => { const o = g[m] || (g[m] = { model: m, brand: b, desc: ds || '', q: 0, amt: 0 }); o.q += q; o.amt += a; });
   out.topModels = Object.values(g).sort((x, y) => y.amt - x.amt || y.q - x.q).slice(0, 30);
   const all = [...new Set(out.daily.map(r => r[1]))].sort();
   out.dataThrough = all.length ? all[all.length - 1] : null;

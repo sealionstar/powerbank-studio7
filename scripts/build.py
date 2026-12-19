@@ -132,6 +132,41 @@ def rows_from_file(path):
         yield from ws.iter_rows(values_only=True)
 
 
+def model_key(model, name):
+    """รุ่น = คอลัมน์ Model · ถ้าว่าง ใช้รหัสในวงเล็บของชื่อสินค้า เช่น (EP-P203) · ไม่มีก็ใช้ชื่อสินค้า"""
+    m = norm(model)
+    if m and re.match(r'^[\d,.\s]+mah$', m, re.I):   # Model เป็นแค่ความจุ (เช่น Energizer "10,000 mAh") → ใช้รหัสรุ่นในชื่อสินค้า เช่น QM10002PQ
+        c = re.search(r'\b([A-Z]{1,4}\d{3,}[A-Z0-9]*)\b', name or '')
+        if c:
+            return c.group(1)
+    if m and m.lower() not in ('null', 'none'):
+        return m.upper()
+    for c in re.findall(r'\(([A-Za-z0-9][A-Za-z0-9\-]{2,})\)', name or ''):
+        if c.upper() != 'CCC':
+            return c.upper()
+    return norm(name)
+
+
+def model_desc(name):
+    """คำอธิบายสั้นจากชื่อสินค้า: ความจุ · กำลังไฟ · จุดเด่น"""
+    n = name or ''
+    out = []
+    cap = re.search(r'(\d{1,2}[,.]?\d{3})\s*mAh', n, re.I)
+    if cap:
+        out.append(f"{int(re.sub(r'[,.]', '', cap.group(1))):,} mAh")
+    ws = [float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*W\b', n)]
+    if ws:
+        out.append(f"{max(ws):g}W")
+    lo = n.lower()
+    if 'magnetic' in lo or 'magsafe' in lo:
+        out.append('Magnetic')
+    elif 'wireless' in lo:
+        out.append('Wireless')
+    if 'built-in' in lo or 'build-in' in lo or 'built in' in lo:
+        out.append('มีสายในตัว')
+    return ' · '.join(out)
+
+
 def is_powerbank(cat, sub, name):
     return ('power bank' in cat or 'powerbank' in cat or 'power bank' in sub or 'powerbank' in sub
             or 'powerbank' in name or 'แบตสำรอง' in name)
@@ -195,7 +230,9 @@ def main():
                 last_pb = ds if last_pb is None or ds > last_pb else last_pb
                 slot["day"][bid]["pb"] += qty
                 slot["day"][bid]["amt"] += amt
-                mk = norm(g('model')) or norm(g('name'))
+                mk = model_key(g('model'), norm(g('name')))
+                if not slot["models"][mk].get("desc"):
+                    slot["models"][mk]["desc"] = model_desc(norm(g('name')))
                 slot["models"][mk]["q"] += qty
                 slot["models"][mk]["amt"] += amt
                 slot["models"][mk]["brand"] = norm(g('brand'))
@@ -224,7 +261,7 @@ def main():
             day[(bid, ds)] = v
         for mk, v in slot["models"].items():
             models[mk]["q"] += v["q"]; models[mk]["amt"] += v["amt"]; models[mk]["brand"] = v["brand"]
-            models_daily.append([ds, mk, v["brand"], int(v["q"]), round(v["amt"], 2)])
+            models_daily.append([ds, mk, v["brand"], int(v["q"]), round(v["amt"], 2), v.get("desc", "")])
 
     branches = dict(zoning)
 
