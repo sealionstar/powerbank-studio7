@@ -110,11 +110,16 @@
   </div>
 
   <div class="card" style="margin-bottom:14px">
+    <h2>🏢 สรุปราย RM <small id="rmNote"></small></h2>
+    <div class="tw"><table><thead id="thR"></thead><tbody id="tbR"></tbody></table></div>
+    <div class="note">กดแถว RM เพื่อดู AM / สาขาของ RM นั้นในตารางด้านล่าง (กดซ้ำเพื่อดูทั้งบริษัท)</div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
     <h2>🏆 Ranking %ATT Power Bank <small id="lvlNote"></small></h2>
     <div class="ctrl">
       <div class="seg" id="lvlSeg">
-        <button data-l="rm" class="on">RM</button>
-        <button data-l="am">AM</button>
+        <button data-l="am" class="on">AM</button>
         <button data-l="br">สาขา</button>
       </div>
       <select id="fRm"><option value="">ทุก RM</option></select>
@@ -139,7 +144,7 @@ const pct = (a, b) => b > 0 ? a / b * 100 : 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TH_DATE = d => { const x = new Date(d + 'T00:00:00'); return x.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }); };
 
-let D = null, ST = { range: 'mtd', lvl: 'rm', rm: '', am: '', q: '', sort: { k: 'att', dir: -1 } };
+let D = null, ST = { range: 'mtd', lvl: 'am', rm: '', am: '', q: '', sort: { k: 'att', dir: -1 } };
 let chD = null, chC = null;
 
 fetch('data.json?v=' + Date.now()).then(r => r.json()).then(j => { D = j; init(); }).catch(e => {
@@ -188,6 +193,7 @@ function render() {
   const rowsAll = D.daily.filter(r => ds.has(r[1]));
   const scoped = rowsAll.filter(r => { const b = D.br[r[0]]; return b && inScope(b); });
   renderKpis(scoped);
+  renderRm(rowsAll);
   renderTable(scoped);
   renderCharts();
 }
@@ -242,6 +248,24 @@ function groupRows(rows) {
   return Object.values(g).map(o => Object.assign(o, { att: pct(o.pb, o.ip), need: Math.max(0, Math.ceil(o.ip * D.config.targetAtt / 100) - o.pb), cnt: o.n.size }));
 }
 
+// 🆕 2026-12-19 (AM ขอ): ตาราง RM แยกไว้บนตาราง AM (ทั้งบริษัท ไม่ขึ้นกับตัวกรอง)
+function renderRm(rows) {
+  const g = {};
+  D.branches.forEach(b => { if (!g[b.rm]) g[b.rm] = { k: b.rm, ip: 0, pb: 0, amt: 0, cnt: 0 }; g[b.rm].cnt++; });
+  rows.forEach(r => { const b = D.br[r[0]]; if (!b) return; const o = g[b.rm]; o.ip += r[2]; o.pb += r[3]; o.amt += r[4]; });
+  const T = D.config.targetAtt;
+  const list = Object.values(g).map(o => Object.assign(o, { att: pct(o.pb, o.ip), need: Math.max(0, Math.ceil(o.ip * T / 100) - o.pb) })).sort((a, b) => b.att - a.att);
+  const tot = list.reduce((s, o) => s + o.amt, 0);
+  thR.innerHTML = '<tr><th class="c">#</th><th>RM</th><th class="r">สาขา</th><th class="r">ชิ้น Power Bank</th><th>%ATT</th><th class="r">ขาดอีก (ชิ้น)</th><th class="r">ยอดเงิน PB</th><th class="r">สัดส่วนเงิน</th></tr>';
+  tbR.innerHTML = list.map((o, i) => `<tr class="clk" data-k="${esc(o.k)}" style="${ST.rm === o.k ? 'background:#e0f2fe' : ''}">
+    <td class="c"><span class="rank ${i < 3 ? 'g' + (i + 1) : ''}">${i + 1}</span></td><td><b>${esc(o.k)}</b>${ST.rm === o.k ? ' <span class="pill p-ok">กำลังดู</span>' : ''}</td><td class="r">${o.cnt}</td>
+    <td class="r b">${fmt(o.pb)}</td>
+    <td><span class="mini"><i style="width:${Math.min(100, o.att / 20 * 100)}%;background:${col(o.att)}"></i><span class="t" style="left:${T / 20 * 100}%"></span></span><span class="pill p-${cls(o.att)}">${o.ip ? o.att.toFixed(1) + '%' : '—'}</span></td>
+    <td class="r ${o.need ? 'b' : 'mut'}">${o.need ? fmt(o.need) : '✓'}</td><td class="r">${fmt(o.amt)}</td><td class="r mut">${pct(o.amt, tot).toFixed(1)}%</td></tr>`).join('');
+  tbR.onclick = e => { const tr = e.target.closest('tr.clk'); if (!tr) return; const k = tr.dataset.k; ST.rm = ST.rm === k ? '' : k; ST.am = ''; fRm.value = ST.rm; fillAm(); setLvl('am'); };
+  rmNote.textContent = '· ' + { mtd: 'ทั้งเดือน', '7d': '7 วันล่าสุด', last: 'วันล่าสุด ' + (D.dataThrough ? TH_DATE(D.dataThrough) : '') }[ST.range];
+}
+
 function renderTable(rows) {
   let list = groupRows(rows);
   if (ST.lvl === 'am') { const mt = amMtd_(); list.forEach(o => { const m = mt[o.k] || { att: 0, need: 0 }; o.incAtt = m.att; o.incNeed = m.need; }); }
@@ -281,7 +305,7 @@ function renderTable(rows) {
   if (ST.rm) parts.push(`<a data-c="rm">RM ${esc(ST.rm)}</a>`);
   if (ST.am) parts.push(`<b>AM ${esc(ST.am)}</b>`);
   crumb.innerHTML = parts.join(' › ');
-  crumb.onclick = e => { const a = e.target.closest('a'); if (!a) return; if (a.dataset.c === 'all') { ST.rm = ''; ST.am = ''; fRm.value = ''; fillAm(); setLvl('rm'); } else { ST.am = ''; fillAm(); setLvl('am'); } };
+  crumb.onclick = e => { const a = e.target.closest('a'); if (!a) return; if (a.dataset.c === 'all') { ST.rm = ''; ST.am = ''; fRm.value = ''; fillAm(); setLvl('am'); } else { ST.am = ''; fillAm(); setLvl('am'); } };
   lvlNote.textContent = '· ' + { mtd: 'ทั้งเดือน', '7d': '7 วันล่าสุด', last: 'วันล่าสุด ' + (D.dataThrough ? TH_DATE(D.dataThrough) : '') }[ST.range];
 }
 
