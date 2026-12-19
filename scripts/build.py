@@ -177,8 +177,9 @@ def main():
             bid = branch_id(g('bid'))
             cat, sub, name = low(g('cat')), low(g('sub')), low(g('name'))
             qty, amt = num(g('qty')), num(g('amt'))
-            if bid not in zoning:
+            if bid not in zoning:   # 🆕 2026-12-19: สาขาที่ไม่อยู่ใน zoning.csv (เช่นร้าน BB ไม่ใช่ Studio7) → ไม่นับ
                 unknown[bid] = norm(g('bname'))
+                continue
             if is_iphone_device(cat, sub, name, amt, minp):
                 slot["day"][bid]["ip"] += qty
             if is_powerbank(cat, sub, name):
@@ -207,9 +208,6 @@ def main():
             models[mk]["q"] += v["q"]; models[mk]["amt"] += v["amt"]; models[mk]["brand"] = v["brand"]
 
     branches = dict(zoning)
-    for bid, bname in unknown.items():
-        short = re.sub(r'^ID\d+\s*:\s*', '', bname)
-        branches[bid] = {"id": bid, "name": short or bid, "rm": 'ไม่ระบุทีม', "am": 'ไม่ระบุทีม', "ch": ''}
 
     rows = [[bid, ds, int(v["ip"]), int(v["pb"]), round(v["amt"], 2)] for (bid, ds), v in sorted(day.items()) if v["ip"] or v["pb"] or v["amt"]]
     top = sorted(({"model": k, "brand": v["brand"], "q": int(v["q"]), "amt": round(v["amt"], 2)} for k, v in models.items()), key=lambda x: (-x["amt"], -x["q"]))[:30]
@@ -228,7 +226,7 @@ def main():
     tip = sum(x[2] for x in rows); tpb = sum(x[3] for x in rows); tamt = sum(x[4] for x in rows)
     print(f'OK  rows={nrows}  iPhone={tip}  PowerBank={tpb}  amount={tamt:,.0f}  ATT={(tpb / tip * 100 if tip else 0):.1f}%  dataThrough={out["dataThrough"]}')
     if unknown:
-        print('สาขาที่ไม่อยู่ใน zoning.csv:', ', '.join(sorted(unknown)))
+        print('ไม่นับ (ไม่อยู่ใน zoning.csv):', ', '.join(sorted(unknown)))
 
 
 if __name__ == '__main__':
