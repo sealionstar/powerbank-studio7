@@ -18,7 +18,7 @@ import csv, glob, json, os, re, sys, datetime
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SALES_DIR = os.path.join(ROOT, 'data', 'sales')
+SALES_DIR = os.environ.get('SALES_DIR') or os.path.join(ROOT, 'data', 'sales')
 ZONING = os.path.join(ROOT, 'data', 'zoning.csv')
 OUT = os.path.join(ROOT, 'data.json')
 CONFIG = os.path.join(ROOT, 'config.json')
@@ -153,16 +153,15 @@ def main():
     y, m = map(int, CFG['month'].split('-'))
     minp = float(CFG.get('minIphonePrice', 5000))
 
-    seen = set()
-    day = defaultdict(lambda: {"ip": 0, "pb": 0, "amt": 0.0})   # key (bid, yyyy-mm-dd)
-    models = defaultdict(lambda: {"q": 0, "amt": 0.0, "brand": ""})
+    # ถ้าวันเดียวกันอยู่หลายไฟล์ → ใช้ข้อมูลจากไฟล์ที่ชื่อเรียงทีหลังสุด (ไฟล์ใหม่ทับไฟล์เก่าทั้งวัน ไม่นับซ้ำ)
+    per_file = []   # [(file, {date: {"day": {bid: {...}}, "models": {...}}})]
     unknown = {}
     maxd = None
     nrows = 0
     for path in files:
-        it = rows_from_file(path)
         hm = None
-        for r in it:
+        fd = {}
+        for r in rows_from_file(path):
             if hm is None:
                 hm = header_map(r)
                 if 'bid' not in hm or 'qty' not in hm or 'date' not in hm:
@@ -172,28 +171,40 @@ def main():
             d = parse_date(g('date'))
             if not d or d.year != y or d.month != m:
                 continue
-            key = (str(g('docno')), str(g('serial')), str(g('code')), str(g('qty')), str(g('amt')), str(g('bid')))
-            if key in seen:
-                continue
-            seen.add(key)
-            nrows += 1
+            ds = d.isoformat()
+            slot = fd.setdefault(ds, {"day": defaultdict(lambda: {"ip": 0, "pb": 0, "amt": 0.0}), "models": defaultdict(lambda: {"q": 0, "amt": 0.0, "brand": ""}), "n": 0})
+            slot["n"] += 1
             bid = branch_id(g('bid'))
             cat, sub, name = low(g('cat')), low(g('sub')), low(g('name'))
             qty, amt = num(g('qty')), num(g('amt'))
             if bid not in zoning:
                 unknown[bid] = norm(g('bname'))
-            ds = d.isoformat()
             if is_iphone_device(cat, sub, name, amt, minp):
-                day[(bid, ds)]["ip"] += qty
+                slot["day"][bid]["ip"] += qty
             if is_powerbank(cat, sub, name):
-                day[(bid, ds)]["pb"] += qty
-                day[(bid, ds)]["amt"] += amt
+                slot["day"][bid]["pb"] += qty
+                slot["day"][bid]["amt"] += amt
                 mk = norm(g('model')) or norm(g('name'))
-                models[mk]["q"] += qty
-                models[mk]["amt"] += amt
-                models[mk]["brand"] = norm(g('brand'))
+                slot["models"][mk]["q"] += qty
+                slot["models"][mk]["amt"] += amt
+                slot["models"][mk]["brand"] = norm(g('brand'))
             if maxd is None or d > maxd:
                 maxd = d
+        per_file.append((path, fd))
+        print(f'  {os.path.basename(path)}: ' + (', '.join(sorted(fd)) if fd else 'ไม่มีวันที่ของเดือนนี้'))
+
+    chosen = {}
+    for path, fd in per_file:
+        for ds, slot in fd.items():
+            chosen[ds] = slot
+    day = {}
+    models = defaultdict(lambda: {"q": 0, "amt": 0.0, "brand": ""})
+    for ds, slot in chosen.items():
+        nrows += slot["n"]
+        for bid, v in slot["day"].items():
+            day[(bid, ds)] = v
+        for mk, v in slot["models"].items():
+            models[mk]["q"] += v["q"]; models[mk]["amt"] += v["amt"]; models[mk]["brand"] = v["brand"]
 
     branches = dict(zoning)
     for bid, bname in unknown.items():
