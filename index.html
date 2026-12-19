@@ -282,6 +282,7 @@ function renderMotive() {
   if (close.length) lines.push(`🔥 อีกนิดเดียว! ${close.map(a => a.k + ' อีก ' + fmt(a.need) + ' ชิ้น').join(' · ')}`);
   if (rest.length) lines.push(`💪 สู้ต่อ! ${rest.map(a => a.k + ' อีก ' + fmt(a.need) + ' ชิ้น').join(' · ')}`);
   lines.push(`“${tag}”`);
+  lines.push('📊 เช็คยอดรายสาขาได้ที่นี่ 👉 https://sealionstar.github.io/powerbank-studio7/');
   D.motiveText = lines.join('\n');
   motive.innerHTML = `<div class="big">${esc(lines[1])}</div><ul>${lines.slice(2).map(l => '<li>' + esc(l) + '</li>').join('')}</ul>`;
   motCopy.onclick = () => { const t = D.motiveText; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { motCopy.textContent = '✅ คัดลอกแล้ว'; setTimeout(() => motCopy.textContent = '📋 คัดลอกข้อความ', 2000); }).catch(() => prompt('คัดลอกข้อความ', t)); };
