@@ -107,13 +107,6 @@
 
   <div class="kpis" id="kpis"></div>
 
-  <div class="card motive" style="margin-bottom:14px">
-    <h2>📣 ถึงเพื่อนๆ AM <small>อัปเดตตามยอดล่าสุด · กดคัดลอกไปส่ง LINE กลุ่มได้</small></h2>
-    <div id="motive"></div>
-    <div style="margin-top:10px"><button class="btn" id="motCopy">📋 คัดลอกข้อความ</button></div>
-  </div>
-
-
   <div class="card" style="margin-bottom:14px">
     <h2>🏢 สรุปราย RM <small id="rmNote"></small></h2>
     <div class="tw"><table><thead id="thR"></thead><tbody id="tbR"></tbody></table></div>
@@ -139,6 +132,12 @@
   <div class="grid2">
     <div class="card"><h2>📈 ยอดรายวัน <small>แท่ง = ชิ้น Power Bank · เส้น = %ATT (เป้า 10%)</small></h2><canvas id="cDaily"></canvas></div>
     <div class="card"><h2>💰 ยอดเงินสะสม vs เป้า ฿6M</h2><canvas id="cCum"></canvas></div>
+  </div>
+
+  <div class="card motive" style="margin-bottom:14px">
+    <h2>📣 ถึงเพื่อนๆ AM <small>อัปเดตตามยอดล่าสุด · กดคัดลอกไปส่ง LINE กลุ่มได้</small></h2>
+    <div id="motive"></div>
+    <div style="margin-top:10px"><button class="btn" id="motCopy">📋 คัดลอกข้อความ</button></div>
   </div>
 
   <div class="card">
@@ -283,7 +282,7 @@ function renderMotive() {
   lines.push(`👉 ${tag}`);
   D.motiveText = lines.join('\n');
   motive.innerHTML = `<div class="big">${esc(lines[1])}</div><ul>${lines.slice(2).map(l => '<li>' + esc(l) + '</li>').join('')}</ul>`;
-  motCopy.onclick = () => { const t = D.motiveText + '\n' + location.href; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { motCopy.textContent = '✅ คัดลอกแล้ว'; setTimeout(() => motCopy.textContent = '📋 คัดลอกข้อความ', 2000); }).catch(() => prompt('คัดลอกข้อความ', t)); };
+  motCopy.onclick = () => { const t = D.motiveText; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { motCopy.textContent = '✅ คัดลอกแล้ว'; setTimeout(() => motCopy.textContent = '📋 คัดลอกข้อความ', 2000); }).catch(() => prompt('คัดลอกข้อความ', t)); };
 }
 
 // 🆕 2026-12-19 (AM ขอ): ตาราง RM แยกไว้บนตาราง AM (ทั้งบริษัท ไม่ขึ้นกับตัวกรอง)
