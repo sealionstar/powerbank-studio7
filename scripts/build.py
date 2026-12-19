@@ -149,7 +149,7 @@ def main():
     files = sorted(glob.glob(os.path.join(SALES_DIR, '*.xlsx')) + glob.glob(os.path.join(SALES_DIR, '*.csv')))
     files = [f for f in files if not os.path.basename(f).startswith('~$')]
     if not files:
-        print('ไม่พบไฟล์ยอดขายใน data/sales/'); sys.exit(1)
+        print('ยังไม่มีไฟล์ยอดขายใน data/sales/ — ข้ามการ build'); return
     y, m = map(int, CFG['month'].split('-'))
     minp = float(CFG.get('minIphonePrice', 5000))
 
