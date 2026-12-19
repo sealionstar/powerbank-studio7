@@ -119,7 +119,7 @@
       </div>
       <select id="fRm"><option value="">ทุก RM</option></select>
       <select id="fAm"><option value="">ทุก AM</option></select>
-      <input type="search" id="fQ" placeholder="ค้นหาสาขา / รหัส">
+      <input type="search" id="fQ" name="pb-branch-search" placeholder="ค้นหาสาขา / รหัส" autocomplete="off" autocorrect="off" spellcheck="false">
     </div>
     <div class="crumb" id="crumb" style="margin-bottom:8px"></div>
     <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
@@ -145,7 +145,7 @@ let chD = null, chC = null;
 fetch('data.json?v=' + Date.now()).then(r => r.json()).then(j => { D = j; init(); }).catch(e => {
   document.getElementById('sub').textContent = 'ยังไม่มีข้อมูล — กดปุ่ม ⬆️ อัปโหลดยอดขาย';
 });
-document.addEventListener('DOMContentLoaded', setupUpload);
+document.addEventListener('DOMContentLoaded', () => { setupUpload(); setTimeout(() => { if (fQ.value && !ST.q) { fQ.value = ''; } }, 300); });
 
 function init() {
   const c = D.config, [y, m] = c.month.split('-').map(Number);
@@ -201,10 +201,11 @@ function renderKpis(rows) {
   // ยอดเงินทั้งเดือน (บริษัท) — ไม่ขึ้นกับช่วงเวลาที่เลือก
   const mtd = agg(D.daily.filter(r => { const b = D.br[r[0]]; return b && inScope(b); }));
   const lastDay = D.dataThrough ? Number(D.dataThrough.slice(8, 10)) : 0;
+  const nDays = (D.dates || []).length || lastDay;
   const isCompany = !ST.rm && !ST.am;
   const tgtAmt = c.targetAmount;
   const amtPct = pct(mtd.amt, tgtAmt);
-  const forecast = lastDay ? mtd.amt / lastDay * D.daysInMonth : 0;
+  const forecast = nDays ? mtd.amt / nDays * D.daysInMonth : 0;
   const left = Math.max(0, D.daysInMonth - lastDay);
   const perDay = left ? Math.max(0, tgtAmt - mtd.amt) / left : 0;
   const scopeTxt = ST.am ? 'AM ' + ST.am : (ST.rm ? 'RM ' + ST.rm : 'ทั้งบริษัท');
@@ -223,8 +224,8 @@ function renderKpis(rows) {
       return `<div class="k"><div class="l">🎁 Incentive AM ฿${fmt(c.incentiveAm)} (%ATT ทั้งเดือน ≥ ${c.targetAtt}%)</div><div class="v">${ok.length} <span class="mut" style="font-size:16px">/ ${ams.length} คน</span></div>
       <div class="s">${ok.length ? 'ถึงเป้า: ' + ok.map(esc).join(', ') : 'ยังไม่มี AM ถึงเป้า'} · รวม ฿${fmt(ok.length * c.incentiveAm)}</div></div>`; })()}
     <div class="k"><div class="l">${isCompany ? 'คาดการณ์จบเดือน' : 'ยอดเงินเฉลี่ยต่อวัน'}</div>
-      <div class="v">${isCompany ? fmtM(forecast) : '฿' + fmt(lastDay ? mtd.amt / lastDay : 0)}</div>
-      <div class="s">${isCompany ? (forecast >= tgtAmt ? '✅ ถึงเป้าถ้ารักษาระดับนี้' : `ต้องทำวันละ ฿${fmt(perDay)} อีก ${left} วัน`) : 'ข้อมูล ' + lastDay + ' วัน'}</div></div>`;
+      <div class="v">${isCompany ? fmtM(forecast) : '฿' + fmt(nDays ? mtd.amt / nDays : 0)}</div>
+      <div class="s">${isCompany ? (forecast >= tgtAmt ? '✅ ถึงเป้าถ้ารักษาระดับนี้' : `ต้องทำวันละ ฿${fmt(perDay)} อีก ${left} วัน`) : 'มีข้อมูล ' + nDays + ' วัน'}</div></div>`;
 }
 
 function groupRows(rows) {
@@ -317,7 +318,7 @@ function renderCharts() {
     { label: 'ยอดสะสม', data: cum, borderColor: '#0b5cad', backgroundColor: 'rgba(14,165,233,.15)', fill: true, tension: .25, pointRadius: 2 },
     ...(isCompany ? [{ label: 'เส้นทางเป้า ฿' + (D.config.targetAmount / 1e6) + 'M', data: days.map(d => D.config.targetAmount / D.daysInMonth * d), borderColor: '#ef4444', borderDash: [6, 4], pointRadius: 0 }] : [])] },
     options: { responsive: true, plugins: { legend: { labels: { font: { family: 'Kanit' } } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ฿' + fmt(c.parsed.y) } } },
-      scales: { y: { beginAtZero: true, ticks: { callback: v => (v / 1e6).toFixed(1) + 'M' } }, x: { title: { display: true, text: 'วันที่' } } } } });
+      scales: { y: { beginAtZero: true, ticks: { callback: v => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : (v >= 1e3 ? Math.round(v / 1e3) + 'K' : v) } }, x: { title: { display: true, text: 'วันที่' } } } } });
 }
 
 function renderTops() {
@@ -471,7 +472,7 @@ async function saveUpload() {
     <div class="prev" id="upPrev"></div>
     <details id="tokBox" style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;font-weight:600">🔑 GitHub token <span id="tokState" class="mut"></span></summary>
       <div class="msg">ใช้ Fine-grained token ของ repo <b>powerbank-studio7</b> สิทธิ์ <b>Contents: Read and write</b> · บันทึกไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น</div>
-      <div style="display:flex;gap:6px;margin-top:6px"><input type="password" id="tokIn" placeholder="github_pat_…" style="flex:1;font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:10px"><button class="btn" id="tokSave">บันทึก</button><button class="btn" id="tokClear">ล้าง</button></div>
+      <div style="display:flex;gap:6px;margin-top:6px"><input type="password" id="tokIn" name="pb-gh-token" autocomplete="new-password" placeholder="github_pat_…" style="flex:1;font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:10px"><button class="btn" id="tokSave">บันทึก</button><button class="btn" id="tokClear">ล้าง</button></div>
     </details>
     <div class="msg" id="upMsg"></div>
     <div class="mrow"><button class="btn" id="upCancel">ปิด</button><button class="btn pri" id="upSave" disabled>💾 บันทึกยอดสะสมขึ้นเว็บ</button></div>
