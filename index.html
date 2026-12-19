@@ -281,7 +281,7 @@ function renderMotive() {
   if (won.length) lines.push(`🏆 ยินดีด้วย! ถึงเป้าแล้วรับ ฿${fmt(c.incentiveAm)}: ${won.map(a => a.k + ' (' + a.att.toFixed(1) + '%)').join(', ')}`);
   if (close.length) lines.push(`🔥 อีกนิดเดียว! ${close.map(a => a.k + ' อีก ' + fmt(a.need) + ' ชิ้น').join(' · ')}`);
   if (rest.length) lines.push(`💪 สู้ต่อ! ${rest.map(a => a.k + ' อีก ' + fmt(a.need) + ' ชิ้น').join(' · ')}`);
-  lines.push(`👉 ${tag}`);
+  lines.push(`“${tag}”`);
   D.motiveText = lines.join('\n');
   motive.innerHTML = `<div class="big">${esc(lines[1])}</div><ul>${lines.slice(2).map(l => '<li>' + esc(l) + '</li>').join('')}</ul>`;
   motCopy.onclick = () => { const t = D.motiveText; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { motCopy.textContent = '✅ คัดลอกแล้ว'; setTimeout(() => motCopy.textContent = '📋 คัดลอกข้อความ', 2000); }).catch(() => prompt('คัดลอกข้อความ', t)); };
