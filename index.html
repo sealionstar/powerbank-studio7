@@ -273,7 +273,7 @@ function renderMotive() {
   const mt = amMtd_();
   const ams = Object.entries(mt).map(([k, v]) => ({ k, ...v })).sort((a, b) => b.att - a.att);
   const won = ams.filter(a => a.att >= T), close = ams.filter(a => a.att < T && a.need <= 30), rest = ams.filter(a => a.att < T && a.need > 30);
-  const tag = ['ทุกบิล = โอกาสขาย Power Bank 1 ชิ้น 🔋', 'หยิบ Power Bank ให้ลูกค้าลองจับทุกบิล ปิดการขายง่ายขึ้น 🙌', 'เสนอคู่กับ iPhone ทุกเครื่อง ไม่มีพลาด 💪'][lastDay % 3];
+  const tag = 'ทุกบิล = โอกาสขาย Power Bank 1 ชิ้น 🔋';
   const lines = [];
   lines.push(`🔋 Power Bank Studio7 · ข้อมูลถึง ${D.dataThrough ? TH_DATE(D.dataThrough) : '-'}`);
   lines.push(`Studio7 Powerbank  %ATT ${att.toFixed(1)}% (เป้า ${T}%) · ยอดเงิน ${fmtM(all.amt)} / ${fmtM(c.targetAmount)}`);
